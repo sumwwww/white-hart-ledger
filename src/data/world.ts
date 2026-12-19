@@ -1,0 +1,418 @@
+import type { Fx, LocKey, NpcDelta, NpcId, SealKey } from './schema';
+
+export const VERSION = '1.6.0';
+
+export const CFG = {
+  target: 60,
+  seasons: 10,
+  ap: 3,
+  startYear: 1362,
+  start: { silver: 18, dignity: 62, infamy: 15, sanity: 78, pressure: 24 },
+  perSeason: { sanity: -5, sanityWinter: -8, infamy: -1, pressure: 9 },
+  check: { base: 50, k: 2, min: 5, max: 95, dazedAt: 30, dazedPenalty: 15 },
+  crash: { sanity: 0, infamy: 100, pressure: 100, dignity: 0, debtSeasons: 2 },
+  slots: 5,
+  heldSusGain: 2,
+  stealAt: 90,
+  rest: { sanity: 10 },
+  gift: { cost: 2, aff: 8, sus: -4 },
+  gossip: { infamy: 3, aff: -6, sus: 8 },
+  scheme: { cost: 3, base: 80, failSus: 15, failInfamy: 4, failAff: -5 }
+} as const;
+
+export const SEASONS = ['春', '夏', '秋', '冬'] as const;
+
+export const STATS: Record<string, { name: string; short?: string; unit?: string }> = {
+  silver: { name: '银先令', short: '先令' },
+  dignity: { name: '体面' },
+  infamy: { name: '恶名' },
+  sanity: { name: '理智' },
+  pressure: { name: '压迫度', unit: '%' },
+  aff: { name: '情谊' },
+  sus: { name: '戒心' }
+};
+
+export const LOCS: Record<LocKey, { name: string; seal: SealKey; cat: string; hint: string; art: string }> = {
+  tavern: { name: '酒馆厅堂', seal: 'moon', cat: '厅堂见闻', hint: '卖酒收账 · 醉汉与私话', art: 'tavern' },
+  church: { name: '教区教堂', seal: 'chalice', cat: '教区秘闻', hint: '告解赦免 · 圣坛下的烂账', art: 'church' },
+  market: { name: '庄园集市', seal: 'scales', cat: '集市见闻', hint: '周转买卖 · 税吏与绞架', art: 'market' },
+  alley: { name: '暗巷后院', seal: 'rose', cat: '暗巷密事', hint: '黑市禁药 · 血钱与高危', art: 'alley' },
+  home: { name: '账房', seal: 'hart', cat: '急报', hint: '', art: 'tavern' }
+};
+
+export const SEALS: Record<SealKey, { name: string; use: string; motto: string }> = {
+  hart: { name: '白鹿冠冕印', use: '开局启封 · 契约 · 选中身份', motto: 'SIGILLVM · CERVI · ALBI' },
+  rose: { name: '玫瑰缎带印', use: '把柄密档 · 暗巷秘闻', motto: 'SVB · ROSA · DICTVM' },
+  scales: { name: '审判天平印', use: '恶意逼账 · 终审判定 · 集市嘲讽', motto: 'PONDVS · ET · IVDICIVM' },
+  chalice: { name: '圣窗圣杯印', use: '教区事件 · 告解室', motto: 'CALIX · SANCTI · IVDAE' },
+  moon: { name: '新月酒杯印', use: '酒馆轶事 · 雨夜', motto: 'IN · VINO · ET · NOCTE' },
+  prism: { name: '星云棱镜印', use: '随身旧物 · 四季更迭', motto: 'TEMPVS · OMNIA · REVELAT' }
+};
+
+export interface OriginDef {
+  id: string;
+  name: string;
+  who: string;
+  img: string;
+  locked: boolean;
+  pitch: string;
+}
+
+export const ORIGINS: OriginDef[] = [
+  { id: 'knight', name: '私生佣兵', who: '失地骑士的私生子', img: 'id_knight', locked: true, pitch: '生锈锁甲与染血军饷，在战后溃兵与领主私斗间卖命换地。' },
+  { id: 'widow', name: '年轻寡妇', who: '玛格丽特', img: 'id_widow', locked: false, pitch: '瘟疫带走丈夫，小叔子带着伪契与传票登门。十季之内凑齐六十银先令，否则白鹿、地契与你的人，全得换主人。' },
+  { id: 'monk', name: '抄写修士', who: '修道院抄书人', img: 'id_monk', locked: true, pitch: '替主教与豪族刮改羊皮纸遗嘱，在禁书、赎罪券与私生子名册间牟利。' },
+  { id: 'merchant', name: '行脚黑商', who: '瘟疫封城间的走私客', img: 'id_merchant', locked: true, pitch: '只认足银与死人发财，倒卖走私羊毛、假圣骸与黑市情报。' }
+];
+
+export interface NpcDef {
+  id: NpcId;
+  name: string;
+  role: string;
+  img: string;
+  seal: SealKey;
+  init: { aff: number; sus: number };
+  proof: string;
+  hint: string;
+  lines: { low: string; mid: string; high: string; wary: string };
+  gift: Fx;
+  gossip: Fx;
+}
+
+export const NPCS: NpcDef[] = [
+  {
+    id: 'hubert', name: '休伯特', role: '亡夫的弟弟', img: 'npc_hubert', seal: 'scales',
+    init: { aff: 20, sus: 55 }, proof: 'forged_deed',
+    hint: '他把那张地契贴在胸口，却死活不让人核对落款日期和公证人。',
+    lines: {
+      low: '「嫂子，我哥入土都半年了，你腰间那串钥匙磨得发亮，夜里床板却凉得像停尸房。识相点，人和酒馆一起交出来，省得上公堂丢脸。」',
+      mid: '「别拿你那双寡妇眼瞪我。你男人咽气前欠我三桶麦酒钱，还有替他打棺材的银子——你拿什么还？拿你这身细皮嫩肉？」',
+      high: '「……你倒酒的手比我哥稳多了。行了，别那么看着我。今天我不是来催债的，我就坐这儿喝两杯。你要是愿意坐过来，也行。」',
+      wary: '「你在背地里打听谁给我写的地契？骚蹄子，等终审把你扒干净赶出河谷，我看你还能冲谁笑。」'
+    },
+    gift: { pressure: -3 }, gossip: { pressure: -6 }
+  },
+  {
+    id: 'martin', name: '马丁税吏', role: '教区收税人', img: 'npc_martin', seal: 'scales',
+    init: { aff: 30, sus: 35 }, proof: 'double_tax',
+    hint: '他那双沾满墨水的胖手总护着袖里的私账，公库收一半，他自己吞一半。',
+    lines: {
+      low: '「我只认蜡印和足银。寡妇哭得再好看，教区书记也不拿眼泪抵什一税。」',
+      mid: '「账本是死的，人是活的嘛，玛格丽特。你要是肯把晚上的门留条缝，这季的麦酒税，我笔尖一抖就能少写两行。」',
+      high: '「这季的催缴单我压在枕头底下了。别急着谢我——这河谷里，人情比高利贷利息重，慢慢还，有的是夜。」',
+      wary: '「听说你在翻我的旧税票？去年有个磨坊主也爱多管闲事，后来喝醉了掉进水车底下，骨头捞出来都没拼全。」'
+    },
+    gift: {}, gossip: { infamy: 1 }
+  },
+  {
+    id: 'ines', name: '伊内丝', role: '酒馆女侍', img: 'npc_ines', seal: 'moon',
+    init: { aff: 45, sus: 20 }, proof: 'silver_spoon',
+    hint: '她总在客人烂醉脱衣时顺手摸走值钱的小玩意，围裙口袋永远鼓着。',
+    lines: {
+      low: '「工钱按季结清，酒鬼摸屁股我拿木勺敲，别的闲事别叫我沾手。在这破河谷，多长一只眼睛死得快。」',
+      mid: '「楼上那帮老爷脱了裤子嘴就松。您想知道谁欠了赌债、谁睡了谁的老婆，给两个铜板，我连他们喘气的声儿都学给您听。」',
+      high: '「这河谷的男人全是一个德行——白天在教堂装圣徒，夜里钻进酒馆当牲口。夫人，咱们俩要是把他们裤裆里那点脏事全攥在手里，还怕谁？」',
+      wary: '「您翻过我床底下的木箱了？行啊，夫人。下回楼上客人在酒里下药还是藏刀，您自己上去听吧。」'
+    },
+    gift: {}, gossip: {}
+  },
+  {
+    id: 'thomas', name: '托马斯神父', role: '圣裘德教区神父', img: 'npc_thomas', seal: 'chalice',
+    init: { aff: 40, sus: 25 }, proof: 'pawned_chalice',
+    hint: '圣坛上的银圣杯被人换成了镀锡假货，他最近总往河对岸的暗娼与当铺跑。',
+    lines: {
+      low: '「天主宽恕一切肉体的软弱，但教区的什一税和亡灵弥撒费，一个便士也不能少。」',
+      mid: '「你来告解，却从不说夜里的念头。玛格丽特，守寡的女人最容易被魔鬼钻空子……坐近些，格栅隔着，我听不清你的呼吸。」',
+      high: '「黑死病那年我把两百具发黑的尸体推下土坑，那时我就知道天主早不管圣裘德河谷了。可你每次走进教堂，我这身黑袍下面还是会发烫……」',
+      wary: '「圣器室和账房都是教会的私产。你再往里探头，我就向总铎禀报你与后巷巫婆私通，让你赤脚穿白衣游街。」'
+    },
+    gift: { dignity: 1 }, gossip: {}
+  },
+  {
+    id: 'roland', name: '罗兰爵士', role: '领主的骑士', img: 'npc_roland', seal: 'hart',
+    init: { aff: 25, sus: 40 }, proof: 'desert_roll',
+    hint: '普瓦捷之战前夜他收了黑钱放走十一名庄园征兵，还在法国烧过整座修道院。',
+    lines: {
+      low: '「雪前把地租送到庄园。领主不在乎死的是你丈夫还是村里的老母牛，地租少一枚先令，我就牵你的酒桶抵账。」',
+      mid: '「休伯特这种货色，在法国连给我牵马都不配，一剑鞘就能砸烂他的牙。你只要开口求我——当然，你知道我不要口头的谢。」',
+      high: '「在法国围城时，城里的女人比城墙先撑不住。你倒硬气，腰板直得像把剑。我喜欢折断硬东西，也喜欢把它留在床边。」',
+      wary: '「你在打听普瓦捷的兵册？寡妇，我杀过的法国农妇比你倒过的麦酒还多。别逼我在你脖子上来一下。」'
+    },
+    gift: {}, gossip: { pressure: 3 }
+  },
+  {
+    id: 'vera', name: '维拉婆婆', role: '后巷草药商', img: 'npc_vera', seal: 'rose',
+    init: { aff: 35, sus: 30 }, proof: 'forbidden_receipt',
+    hint: '她靠给老爷们的情妇和修道院女仆配落胎药与慢毒发财，收据全藏在灶台砖缝里。',
+    lines: {
+      low: '「先见银子再抓药。我这儿不管救人灵魂，只管让该睡的睡、该流的流干净、该闭嘴的永远闭嘴。」',
+      mid: '「安神的麦角、助兴的斑蝥、落胎的芸香、还有让恶棍吐血像得肺痨的乌头——你一个年轻寡妇守着酒馆，迟早每样都得买一瓶。」',
+      high: '「我年轻时也像你，男人死了，婆家想把我按在谷仓里逼嫁。后来我往他粥里撒了半勺曼陀罗，整条河谷都说他是喝醉冻死的。丫头，心不狠，活不到明年开春。」',
+      wary: '「翻我的收据？好啊，你去告我行巫。等我上了火刑架，我就当着主教的面喊出你买过什么药——看看谁先烧成灰。」'
+    },
+    gift: { sanity: 2 }, gossip: {}
+  }
+];
+
+export interface ProofActionSpec {
+  to?: string;
+  fx?: Fx;
+  npc?: Record<string, NpcDelta>;
+  set?: string[];
+  queue?: [string, number][];
+  text: string;
+}
+
+export interface ProofDef {
+  name: string;
+  target: NpcId;
+  desc: string;
+  reveal: ProofActionSpec;
+  sell: ProofActionSpec;
+  burn: ProofActionSpec;
+}
+
+export const PROOFS: Record<string, ProofDef> = {
+  forged_deed: {
+    name: '伪造的地契', target: 'hubert',
+    desc: '地契落款是圣米迦勒节，你丈夫那时早已烂在棺材里九天。上面的公证人印章，是从河对岸一个因伪造被砍去右手拇指的骗子那里买来的。',
+    reveal: {
+      fx: { pressure: -38, dignity: 7, infamy: 2 }, npc: { hubert: { aff: -35, sus: 35 } }, set: ['hubertExposed'],
+      text: '你在教堂前廊当众念出落款日期和葬礼名册。哄笑像冷水浇在休伯特头上，他想扑上来撕你的嘴，被两个差役反拧着胳膊按进泥里。'
+    },
+    sell: {
+      to: '马丁税吏', fx: { silver: 9, infamy: 5, pressure: -10 }, npc: { martin: { aff: 8 } },
+      text: '马丁捏着那张假契笑得肥肉乱颤。他不会一次弄死休伯特——他会拿这张纸把休伯特榨干到只剩裤衩，顺便记住了你比他更毒。'
+    },
+    burn: {
+      fx: { sanity: 3, pressure: -10 }, npc: { hubert: { aff: 18, sus: -22 } },
+      text: '你当着休伯特的面把假契丢进壁炉。火光照着他通红的猪眼，他喉结滚了两下，第一次在白鹿里老老实实叫了声「嫂子」。'
+    }
+  },
+  clerk_testimony: {
+    name: '书记员的证词', target: 'hubert',
+    desc: '主教府书记员按了指印的证词：圣米迦勒节前九日，他亲笔为你亡夫抄录葬礼名册，绝无可能死后立契。',
+    reveal: {
+      fx: { pressure: -16, dignity: 4 }, npc: { hubert: { aff: -12, sus: 16 } }, set: ['hubertDoubted'],
+      text: '证词在集市传了一圈。虽还不足以送休伯特上颈手枷，但全河谷都开始背后骂他「掘亲哥坟头的鬣狗」。'
+    },
+    sell: {
+      to: '休伯特', fx: { silver: 6, infamy: 3 }, npc: { hubert: { aff: 10 } },
+      text: '休伯特数银币时肥手直抖，抢过纸片就塞进嘴里嚼烂吞了下去。他买的不是证词，是你闭嘴的价格。'
+    },
+    burn: { fx: { sanity: 2 }, npc: { hubert: { sus: -10 } }, text: '羊皮纸在炉火里卷成黑灰，发出一股焦腥味。' }
+  },
+  bloody_note: {
+    name: '带血恐吓信', target: 'hubert',
+    desc: '「交出钥匙，或者老子撬开你的门把你按在酒桶上办了。」字用猪血掺麦麸写成——磨坊一带地痞惯用的恐吓法。',
+    reveal: {
+      fx: { pressure: -12, dignity: 2 }, npc: { hubert: { sus: 14 } },
+      text: '你把血书拍在庄园法庭案头。法警押着休伯特抽了十皮鞭，他背上的血透出粗布衣，回头盯你的眼神像要生吞活剥。'
+    },
+    sell: {
+      to: '罗兰爵士', fx: { silver: 4 }, npc: { roland: { aff: 5 } },
+      text: '罗兰扫了一眼，冷笑一声揣进铁手套：「威胁领主佃户？够把这蠢猪吊在橡树上晒三天了。」'
+    },
+    burn: { fx: { sanity: 2 }, text: '血腥与麦麸在炭火里噼啪作响，你端起烈酒一口咽下。' }
+  },
+  double_tax: {
+    name: '双份税票', target: 'martin',
+    desc: '同一季麦酒税，马丁开了阴阳两张票：公账记三先令，私下逼你交六先令，多余的三枚直接进了他的私囊。',
+    reveal: {
+      fx: { dignity: 5, infamy: 1 }, npc: { martin: { aff: -28, sus: 32 } }, set: ['martinLeashed'], queue: [['mkt_tax_revenge', 1]],
+      text: '你把两张阴阳税票并排钉在教堂大门的告示板上。全村人围观唾骂，马丁被总铎罚扣半年俸禄，你的税单从此一片空白——你也多了一条咬人的疯狗。'
+    },
+    sell: {
+      to: '罗兰爵士', fx: { silver: 8, infamy: 3 }, npc: { roland: { aff: 6 } },
+      text: '罗兰掂着税票笑了：「领主早看这条老肥蛆不顺眼了。拿去，八枚先令。」'
+    },
+    burn: {
+      fx: { sanity: 2 }, npc: { martin: { aff: 14, sus: -25 } }, set: ['martinOwes'],
+      text: '你把税票按回他肥腻的掌心。马丁愣了两息，肥脸绽开油笑：「懂规矩的寡妇，才活得长久。」'
+    }
+  },
+  silver_spoon: {
+    name: '失窃的银匙', target: 'ines',
+    desc: '庄头少爷醉宿楼上时被伊内丝顺走的纹章银匙。在 1362 年的英格兰，偷窃值十二便士以上就能判绞刑。',
+    reveal: {
+      fx: { dignity: 3, sanity: -7 }, npc: { ines: { aff: -45, sus: 45 } }, set: ['inesGone'],
+      text: '庄头家丁把伊内丝反绑拖出后门，她在泥水里朝你吐了口带血的唾沫。三天后她被烙上盗贼火印赶出河谷，柜台后空了下来。'
+    },
+    sell: {
+      to: '庄头', fx: { silver: 5, infamy: 2 }, npc: { ines: { sus: 22, aff: -14 } }, set: ['inesCold'],
+      text: '庄头扔给你五枚银先令，没追问小偷是谁。伊内丝也没问，只是从此再不替你打听楼上的半句脏话。'
+    },
+    burn: {
+      fx: {}, npc: { ines: { aff: 22, sus: -30 } },
+      text: '你在铁砧上拿锤子把家徽砸烂，把碎银块扔回伊内丝怀里。她攥紧拳头，低声道：「这条命算欠您的，夫人。」'
+    }
+  },
+  pawned_chalice: {
+    name: '典当的圣杯', target: 'thomas',
+    desc: '托马斯把圣裘德教堂的纯银圣杯押给河对岸的犹太当铺换钱嫖妓还赌债，当票上有他的拉丁文亲笔签押。',
+    reveal: {
+      fx: { infamy: -10, dignity: 6 }, npc: { thomas: { aff: -45, sus: 45 } }, set: ['thomasFallen'],
+      text: '主教派来的教会差役剥了托马斯的法衣，押去主教牢房啃黑面包。新任神父刻板阴冷，布道时把全村骂了个遍——唯独夸你「检举有功」。'
+    },
+    sell: {
+      to: '马丁税吏', fx: { silver: 8, infamy: 4 }, npc: { martin: { aff: 5 } },
+      text: '马丁搓着手嘿嘿直笑：「圣器落难，我这个收税人自然该替主『保管』。」从此托马斯成了马丁的提线木偶。'
+    },
+    burn: {
+      fx: {}, npc: { thomas: { aff: 18, sus: -28 } }, set: ['thomasOwes'],
+      text: '你把当票凑到祭坛烛火前烧成灰。托马斯浑身发抖地跪倒在你裙边，亲吻你沾满酒渍的靴尖。'
+    }
+  },
+  niece_secret: {
+    name: '神父侄女的落胎方', target: 'thomas',
+    desc: '维拉后屋那碗滚烫的芸香落胎药，是为托马斯神父的「侄女」配的——全后巷都知道那姑娘半夜总往司铎寝室钻。',
+    reveal: {
+      fx: { dignity: 2, infamy: 5, sanity: -5 }, npc: { thomas: { aff: -25, sus: 30 } },
+      text: '流言一夜之间传遍河谷。那姑娘羞愤投河被救起后送去苦修院，托马斯在祭坛上发着抖念经，看你的眼神满是死灰与怨毒。'
+    },
+    sell: {
+      to: '马丁税吏', fx: { silver: 6, infamy: 4 },
+      text: '马丁把药方贴身收好：「教士裤裆里的脏水，比麦酒值钱十倍。」'
+    },
+    burn: { fx: { sanity: 2 }, npc: { thomas: { aff: 12 } }, text: '药方化作一缕苦烟。有些丑事烂在肚子里，比说出来更有用。' }
+  },
+  desert_roll: {
+    name: '普瓦捷逃役名册', target: 'roland',
+    desc: '普瓦捷之战前夜，罗兰收了每户两先令贿赂，私放十一名庄园弓手逃役，还把他们报作「阵亡」吃空饷。名册上有他的骑士花押。',
+    reveal: {
+      fx: { pressure: 12, dignity: 2 }, npc: { roland: { aff: -45, sus: 45 } }, set: ['rolandEnemy'],
+      text: '领主罚了罗兰一年俸禄却仍留着他的剑。当夜，白鹿门口钉了一只被剥皮的野狗，休伯特院里停着一匹披甲战马。'
+    },
+    sell: {
+      to: '逃役弓手的家人', fx: { silver: 11, infamy: 6 }, npc: { roland: { sus: 12 } },
+      text: '十一户人家砸锅卖铁凑了十一枚银先令。他们当场把名册撕碎扔进粪坑——你卖给他们的，是全家不被绞死的命。'
+    },
+    burn: {
+      fx: {}, npc: { roland: { aff: 18, sus: -22 } }, set: ['rolandOwes'],
+      text: '你当着罗兰的面把名册烧成灰。他盯着跳动的火苗，忽然伸手挑起你的下巴：「够狠。这笔人情，我记在剑柄上。」'
+    }
+  },
+  forbidden_receipt: {
+    name: '落胎与毒药收据', target: 'vera',
+    desc: '庄园总管为情妇买落胎药、又顺手买了一小包乌头粉的亲笔收据，维拉留着当护身符，如今落进你手里。',
+    reveal: {
+      fx: { dignity: 4, sanity: -6 }, npc: { vera: { aff: -45, sus: 45 } }, set: ['veraGone'],
+      text: '差役抄了后巷药屋，把维拉以巫术罪锁上颈手枷，暴民朝她扔石头烂菜。她满脸是血，唯一那只好眼睛死死剐着人群里的你。'
+    },
+    sell: {
+      to: '托马斯神父', fx: { silver: 6, infamy: 3 }, npc: { thomas: { aff: 5 } },
+      text: '托马斯接过收据画了个十字，脸上浮出奇异的亢奋。你清楚他不是为了救赎灵魂，是为了拿捏庄园总管。'
+    },
+    burn: {
+      fx: {}, npc: { vera: { aff: 18, sus: -22 } }, set: ['veraDiscount'],
+      text: '维拉咧开缺牙的嘴笑了：「懂事的丫头。往后安神药、春药、断肠草，一律算你半价。」'
+    }
+  },
+  fake_indulgence: {
+    name: '伪造的阿维尼翁赎罪券', target: 'thomas',
+    desc: '托马斯勾结流浪赦罪僧印的假赎罪券，用猪皮冒充小牛皮，把瘟疫幸存者最后的活命钱骗得精光。',
+    reveal: {
+      fx: { dignity: 6, infamy: -6 }, npc: { thomas: { aff: -30, sus: 30 } },
+      text: '你在集市当众撕开假封蜡，露出里面发臭的猪油渣。怒不可遏的农夫差点把托马斯按进泥沟。'
+    },
+    sell: {
+      to: '行脚赦罪僧', fx: { silver: 9, infamy: 6 },
+      text: '那骗子连声称赞你识货，数出九枚染黑的银先令，连夜赶往下一个倒霉教区继续行骗。'
+    },
+    burn: { fx: { sanity: 3 }, npc: { thomas: { aff: 10, sus: -12 } }, text: '烧猪皮的焦臭熏得人作呕。教会的慈悲，大抵也就这个味道。' }
+  },
+  corpse_ring: {
+    name: '疫坑死人戒', target: 'martin',
+    desc: '1361 年疫坑掩埋记录里失踪的商贾金戒，马丁收殓尸体时硬生生掰断死人手指撸下来的。',
+    reveal: {
+      fx: { dignity: 5, infamy: -2 }, npc: { martin: { aff: -20, sus: 25 } },
+      text: '商贾的遗孤认出了戒面刻纹，闹上庄园法庭。马丁赔了双倍抚恤，看你的眼神像淬了毒。'
+    },
+    sell: {
+      to: '河岸黑市熔金匠', fx: { silver: 10, infamy: 7, sanity: -4 },
+      text: '熔金匠把戒指扔进坩埚，连带上面干涸的黑血一起化成了金水。十枚银先令，烫手得很。'
+    },
+    burn: { fx: { sanity: 5 }, text: '你把戒指抛进圣裘德河底。有些横财，沾着死人的怨气。' }
+  },
+  bailiff_bribe: {
+    name: '法警收贿凭条', target: 'hubert',
+    desc: '休伯特提前塞给庄园法警的贿赂回执，约定终审当天驳回寡妇所有证人。',
+    reveal: {
+      fx: { pressure: -26, dignity: 6 }, npc: { hubert: { aff: -25, sus: 25 } }, set: ['hubertExposed'],
+      text: '你在领主管家面前亮出凭条。法警当场挨了二十杖革职，休伯特苦心布下的局一夜崩塌。'
+    },
+    sell: {
+      to: '庄园法警本人', fx: { silver: 9, infamy: 4 },
+      text: '法警吓得冷汗浸透皮甲，凑出九枚银先令赎回凭条，赌咒发誓终审绝不偏袒休伯特。'
+    },
+    burn: { fx: { sanity: 2, pressure: -8 }, text: '凭条在烛火中化成黑蝶。法警从今往后见你都绕道走。' }
+  },
+  looted_silver: {
+    name: '法国修道院劫掠银器', target: 'roland',
+    desc: '罗兰从法国乡间修道院洗劫来的染血圣爵，上面还刻着法王纹章与干涸血渍。',
+    reveal: {
+      fx: { dignity: 4, infamy: -4, pressure: 8 }, npc: { roland: { aff: -30, sus: 35 } }, set: ['rolandEnemy'],
+      text: '你把银器上交主教府，教会虽口头嘉奖，罗兰却派人在酒馆门口留下了一枚染血的马蹄铁。'
+    },
+    sell: {
+      to: '行脚销赃商', fx: { silver: 12, infamy: 7 },
+      text: '销赃商拿锤子把圣爵砸成银饼，数给你十二枚沉甸甸的银先令。'
+    },
+    burn: { fx: { sanity: 3 }, npc: { roland: { aff: 12, sus: -15 } }, text: '你把圣爵熔成无印银块还给罗兰。他大笑：「你比我手下那些蠢骑士会办事。」' }
+  },
+  summoner_writ: {
+    name: '空白拉丁传票', target: 'thomas',
+    desc: '主教传唤吏盖好红印却没填罪名的空白传票——谁不交封口钱，上面就填谁的名字。',
+    reveal: {
+      fx: { dignity: 6, infamy: -8 }, npc: { thomas: { aff: -15, sus: 15 } },
+      text: '你把空白传票贴在集市木桩上，全教区哗然，教会差役灰头土脸撤离了圣裘德河谷。'
+    },
+    sell: {
+      to: '马丁税吏', fx: { silver: 8, infamy: 5 }, npc: { martin: { aff: 8 } },
+      text: '马丁看着空白传票两眼放光：「写上休伯特的名字，够他喝一壶！」'
+    },
+    burn: { fx: { sanity: 4 }, text: '你烧掉了这张能毁掉任何一户农家的脏纸。' }
+  }
+};
+
+export interface ItemDef {
+  name: string;
+  desc: string;
+  use: null | { label: string; fx: Fx; consume: boolean; text: string };
+}
+
+export const ITEMS: Record<string, ItemDef> = {
+  cellar_key: { name: '酒窖钥匙', desc: '钥匙柄上的鹿角早已磨亮。只要它还在你腰间，每季白鹿酒馆被动毛利多 1 银先令。', use: null },
+  dowry_ring: { name: '陪嫁银戒', desc: '亡母留下的银戒。当铺愿出 6 银先令，可整个教区都会立刻传遍「白鹿的寡妇穷得连娘家嫁妆都当了」。', use: { label: '送去典当', fx: { silver: 6, dignity: -4 }, consume: true, text: '当铺老板把银戒丢进黑木抽屉「咔哒」锁死。走出门时，三个长舌妇正盯着你的空手指窃笑。' } },
+  calm_vial: { name: '安神苦药', desc: '维拉用罂粟壳和缬草熬的苦药，只剩一瓶。喝下不耗烛火，能压住夜里的幻听。', use: { label: '一饮而尽', fx: { sanity: 20 }, consume: true, text: '苦涩呛得眼泪直流，随之而来的是沉沉的麻木。今晚门外就算有鬼敲门，你也听不见了。' } },
+  sleep_draught: { name: '芸香安眠水', desc: '维拉特调的浓芸香，既能治失眠，也能让不该有的孽种无声流掉。', use: { label: '饮下安神', fx: { sanity: 25 }, consume: true, text: '小腹一阵绞痛后，紧绷的神经终于松了下来。你睡了一整夜，没梦见死去的丈夫。' } },
+  bitter_draught: { name: '无标乌头毒瓶', desc: '维拉给的无标记黑陶瓶。混进烈酒里尝不出苦味，喝下的人会在两旬内咳血枯瘦，大夫只会当成旧疫复发。', use: null },
+  relic_bone: { name: '假圣徒指骨', desc: '从流浪骗子手里扣下的镀银猪趾骨，塞进锦盒里连乡下农妇都分辨不出。可卖给狂热信徒换钱。', use: { label: '暗中脱手', fx: { silver: 7, infamy: 5, dignity: -3 }, consume: true, text: '一个患了疥疮的磨坊妇人倾家荡产买下了它，跪在地上亲吻猪骨。你数着七枚温热的先令，没敢抬头看十字架。' } },
+  ergot_tincture: { name: '黑麦角致幻酊', desc: '维拉用受潮发黑的麦角提炼的剧烈酊剂。卖给追求疯癫迷幻的城里老爷，能换一笔暴利。', use: { label: '黑市脱手', fx: { silver: 9, infamy: 6, sanity: -3 }, consume: true, text: '城里来的花花公子一口气买走整瓶，当夜在旅店裸奔高喊见到了圣母。你掂着九枚银先令，关紧了百叶窗。' } }
+};
+
+export interface EndingDef {
+  title: string;
+  kind: 'win' | 'bitter' | 'crash' | 'lose';
+  seal: SealKey;
+  text: string;
+}
+
+export const ENDINGS: Record<string, EndingDef> = {
+  madness: { title: '疯妇塔', kind: 'crash', seal: 'prism', text: '他们说你半夜光脚在酒窖里翻土，把账本上的数字念成亡夫和疫坑死人的名字。修女与差役拿麻绳捆走你那天，休伯特笑眯眯地替你拔走了腰间的钥匙，顺手摸走了你枕头下最后两枚铜板。' },
+  heresy: { title: '白衣苦修', kind: 'crash', seal: 'chalice', text: '教会法庭列了你十三条罪状：放贷、私通、私藏落胎毒药、亵渎告解室。你一条也没认，酷刑室里的铁钳却替你认了。你穿着透湿的白麻衣赤脚绕教堂七周，任由暴民朝你脸上砸烂泥，白鹿被教会没收抵作罚金。' },
+  seizure: { title: '门闩换了手', kind: 'crash', seal: 'scales', text: '天还没亮，休伯特带着庄园恶仆砸断了门闩。他们没等终审，直接把你拖下床扔进泥雨里。你的旧账簿被踩烂在猪粪中，休伯特居高临下啐了一口：「早就说过，这间酒馆轮不到臭娘们当家。」' },
+  disgrace: { title: '纸帽游街', kind: 'crash', seal: 'rose', text: '在圣裘德河谷，寡妇的名声比猪命还贱。庄园法庭宣判你违背「守寡且贞洁」的习惯法，当庭没收寡妇产。你被戴上画着淫妇字样的纸帽绑上浸水椅，全村男人的哄笑和口水浇透了你的衣领。' },
+  bondage: { title: '债役契', kind: 'crash', seal: 'scales', text: '连着两季交不出欠款，马丁笑着替你垫了钱，然后把一份债役契按在你的拇指上：白鹿照开，利钱全归他，夜里的床榻也归他。每当他喘着粗气推开房门，你只能盯着天花板上的霉斑数到天亮。' },
+  hubert_bride: { title: '账簿换了笔迹', kind: 'bitter', seal: 'hart', text: '你最终嫁给了亡夫的弟弟。教会法明禁叔嫂成婚，但马丁和神父收了封口酒，婚礼上没人敢放屁。你仍是白鹿的老板娘，只是账簿换成了他歪斜的狗爬字，夜里身上压着一具浑身酒臭与蒜味的肥硕身躯。' },
+  win_clean: { title: '白鹿仍是白鹿', kind: 'win', seal: 'hart', text: '六十枚足银先令哗啦落上铜秤，教堂前廊鸦雀无声。休伯特铁青着脸收起传票，灰溜溜钻进人群。傍晚你点起白鹿门前的松脂火把，酒客进门时第一次没人敢对你吹口哨，甚至有老工匠朝你摘下了毡帽。' },
+  win_dark: { title: '黑账上的女主人', kind: 'win', seal: 'rose', text: '银币一枚不少，沾着走私羊毛的河泥、假赎罪券的猪油和死人的寒气。终审庭上没人敢问钱从哪来——从税吏到神父，整条河谷的肮脏秘密都锁在你柜台下的暗格里。白鹿保住了，你是这片烂泥地里最毒的一朵黑玫瑰。' },
+  win_exposed: { title: '颈手枷上的休伯特', kind: 'win', seal: 'scales', text: '银款点清，伪契当庭撕碎。休伯特被法警锁进集市颈手枷示众三天，你提了一桶馊麦糟亲自浇在他秃顶上。第四天他像条丧家野狗逃出河谷，再没人敢打白鹿的主意。' },
+  win_roland: { title: '铁手套下的白鹿', kind: 'win', seal: 'hart', text: '你凑齐了钱，也接下了骑士的铁手套。终审那天罗兰按剑立在你身后，领主和教士都识趣地闭了嘴。白鹿门楣挂上了他的纹章，账仍由你记，只是每个月圆夜，你得备好烈酒、账册和一床干净被褥等马蹄声响起。' },
+  win_ines: { title: '双姝暗账', kind: 'win', seal: 'rose', text: '银款落盘，白鹿归你，而整条圣裘德河谷的耳目归你和伊内丝。楼上醉汉的梦话、庄园主的情妇、修道院的脏账全汇进你们共管的铁箱。那晚打烊后你们碰了杯麦酒——从今往后，这片河谷再没有男人能骑在你们头上。' },
+  win_thomas: { title: '祭坛与暗室', kind: 'win', seal: 'chalice', text: '银款点清，托马斯亲手在教区总册上为你盖下不可撤销的红蜡印。白天他是圣坛上口诵拉丁经的司铎，你是前排低眉顺眼的虔诚寡妇；每逢雨夜，教堂后门总有一道黑影推开白鹿的酒窖，把沾着烛油的颤抖手指探进你的衣领。' },
+  win_plain: { title: '血染的钥匙', kind: 'win', seal: 'prism', text: '钱刚好够数。书记员验过两遍成色，把传票退了回来。你独自走回酒馆，松开一直死攥着的拳头，才发现酒窖钥匙的锯齿早已把掌心硌得血肉模糊。' },
+  narrow_legal: { title: '伪契破局', kind: 'win', seal: 'scales', text: '现银差了几枚，但伪契与证词足以把休伯特钉死在耻辱柱上。庄园法庭裁定旧契作废，余债分五年缓缴。你保住了白鹿，也学会了在这吃人的世道里，律法从来只向手里攥着刀子的人低头。' },
+  lose_roland: { title: '聘礼与锁链', kind: 'bitter', seal: 'hart', text: '银款差了一截。罗兰当众把沉甸甸的钱袋砸上秤盘——那不是借款，是买断你的聘礼。白鹿没落进休伯特手里，却挂上了骑士的旗号；你仍住在楼上，只是门闩的钥匙从此挂在了他的剑带上。' },
+  lose: { title: '交出白鹿的钥匙', kind: 'lose', seal: 'scales', text: '书记员冷着脸把不足数的秤盘推回来。休伯特得意地一把扯下你腰间的酒窖钥匙，连你的旧账簿一起搂进怀里。暮色降临，你提着一只破包袱站在雨里，听见白鹿里传来新主人的划拳与狂笑。' }
+};

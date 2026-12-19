@@ -1,0 +1,26 @@
+{
+  "name": "white-hart-ledger",
+  "version": "1.6.0",
+  "private": true,
+  "type": "module",
+  "description": "白鹿账簿 · The White Hart Ledger — 成人向暗黑中世纪叙事模拟游戏（M0 工程化版本）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "sim": "vitest run tests/economy.test.ts"
+  },
+  "dependencies": {
+    "howler": "^2.2.4",
+    "valibot": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.12",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vite-plugin-singlefile": "^2.2.0",
+    "vitest": "^3.1.1"
+  }
+}
