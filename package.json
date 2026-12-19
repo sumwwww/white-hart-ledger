@@ -1,20 +1,22 @@
 {
   "name": "white-hart-ledger",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "白鹿账簿 · The White Hart Ledger — 成人向暗黑中世纪叙事模拟游戏（v2.0 发行级架构）",
+  "description": "白鹿账簿 · The White Hart Ledger — 成人向暗黑中世纪叙事模拟游戏（v3.0 双层社会 × Ink剧场 × 欲海/自持撕裂）",
   "scripts": {
+    "ink": "node scripts/compile-ink.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "build:apk": "tsc --noEmit && vite build --mode capacitor",
-    "build:single": "tsc --noEmit && vite build --mode single",
+    "build": "npm run ink && tsc --noEmit && vite build",
+    "build:apk": "npm run ink && tsc --noEmit && vite build --mode capacitor",
+    "build:single": "npm run ink && tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "vitest run tests/economy.test.ts"
   },
   "dependencies": {
     "howler": "^2.2.4",
+    "inkjs": "^2.4.0",
     "valibot": "^1.0.0"
   },
   "devDependencies": {

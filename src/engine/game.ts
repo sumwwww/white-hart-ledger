@@ -1,6 +1,25 @@
-import type { Check, Choice, Cond, Fx, LocKey, NpcDelta, NpcId, Outcome, SealKey, StoryNode } from '../data/schema';
-import { CFG, ENDINGS, ITEMS, NPCS, PROOFS, SEASONS, STATS, UPGRADES, VERSION } from '../data/world';
+import type { Check, Choice, Cond, Difficulty, Fx, LocKey, NpcDelta, NpcId, Outcome, SealKey, StoryNode } from '../data/schema';
+import {
+  CFG,
+  DIFFICULTIES,
+  DISASTERS,
+  ENDINGS,
+  ITEMS,
+  LOCS,
+  NPCS,
+  PROOFS,
+  SEASONS,
+  STATS,
+  TIERS,
+  TRAITS,
+  UPGRADES,
+  VENTURES,
+  VERSION,
+  type DisasterDef,
+  type VentureDef
+} from '../data/world';
 import { STORY_NODES } from '../data/storylets';
+import type { InkParsedEffects } from './inkRunner';
 
 export interface NpcState {
   aff: number;
@@ -15,16 +34,36 @@ export interface TrialState {
   early?: boolean;
 }
 
+export interface ChronicleEntry {
+  season: number;
+  date: string;
+  title: string;
+  text: string;
+  tone: 'dark' | 'mercy' | 'luxury' | 'crisis';
+}
+
 export interface GameState {
   v: string;
+  origin: 'widow';
+  difficulty: Difficulty;
   seed: number;
   season: number;
   ap: number;
+  nightAp: number;
   silver: number;
   dignity: number;
   infamy: number;
   sanity: number;
   pressure: number;
+  health: number;
+  heart: number;
+  poise: number;
+  tier: 0 | 1 | 2 | 3;
+  maxTierEver: number;
+  debt: number;
+  traits: string[];
+  disasterId: string;
+  endless: boolean;
   maxSlots: number;
   debtSeasons: number;
   npc: Record<NpcId, NpcState>;
@@ -33,12 +72,14 @@ export interface GameState {
   flags: Record<string, boolean>;
   seen: Record<string, number>;
   done: Record<string, boolean>;
+  doneTheaters: Record<string, boolean>;
   queued: { id: string; due: number }[];
-  pendingLoc: Partial<Record<LocKey, string>>; // 锁定本季各地点已抽事件，杜绝暂退白嫖与吞队列
+  pendingLoc: Partial<Record<LocKey, string>>;
   codex: Record<string, boolean>;
-  activeEvent: { id: string; crisis: boolean; beat?: boolean } | null;
+  activeEvent: { id: string; crisis: boolean; beat?: boolean; night?: boolean } | null;
   trial: TrialState | null;
   logs: string[];
+  chronicle: ChronicleEntry[];
   ending: string | null;
 }
 
@@ -53,6 +94,7 @@ export interface Prefs {
 export interface MetaProfile {
   codex: Record<string, boolean>;
   endings: Record<string, boolean>;
+  theaters: Record<string, boolean>;
   runs: number;
   wins: number;
   bestSilver: number;
@@ -68,19 +110,48 @@ export function nextRand(st: GameState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function fresh(seed?: number): GameState {
+export function getDisaster(st: GameState): DisasterDef {
+  return DISASTERS.find(d => d.id === st.disasterId) ?? DISASTERS[0];
+}
+
+export function pickSeasonDisaster(st: GameState): DisasterDef {
+  if (st.season === 0) return DISASTERS[0];
+  if (st.season === 9) return DISASTERS.find(d => d.id === 'reckoning_eve') ?? DISASTERS[0];
+  // 按季节气候加权抽取历史灾变，避免连续两季完全重复
+  const isWinter = st.season % 4 === 3;
+  const pool = DISASTERS.filter(d => d.id !== 'calm_spring' && d.id !== 'reckoning_eve' && d.id !== st.disasterId);
+  if (isWinter && nextRand(st) < 0.45) {
+    const wf = pool.find(d => d.id === 'winter_famine');
+    if (wf) return wf;
+  }
+  return pool[Math.floor(nextRand(st) * pool.length)] ?? DISASTERS[1];
+}
+
+export function fresh(seed?: number, difficulty: Difficulty = 'chronicle'): GameState {
   const npc = {} as Record<NpcId, NpcState>;
   for (const p of NPCS) npc[p.id] = { aff: p.init.aff, sus: p.init.sus, dug: false };
   return {
     v: VERSION,
+    origin: 'widow',
+    difficulty,
     seed: ((seed ?? 0) >>> 0) || (Date.now() & 0x7fffffff) || 1362,
     season: 0,
     ap: CFG.ap,
+    nightAp: CFG.nightAp,
     silver: CFG.start.silver,
     dignity: CFG.start.dignity,
     infamy: CFG.start.infamy,
     sanity: CFG.start.sanity,
     pressure: CFG.start.pressure,
+    health: CFG.start.health,
+    heart: CFG.start.heart,
+    poise: CFG.start.poise,
+    tier: 1,
+    maxTierEver: 1,
+    debt: 0,
+    traits: [],
+    disasterId: 'calm_spring',
+    endless: false,
     maxSlots: CFG.slots,
     debtSeasons: 0,
     npc,
@@ -89,17 +160,41 @@ export function fresh(seed?: number): GameState {
     flags: {},
     seen: {},
     done: {},
+    doneTheaters: {},
     queued: [],
     pendingLoc: {},
     codex: {},
     activeEvent: null,
     trial: null,
     logs: ['酒窖里还剩六桶春酿，钥匙仍系在你腰间。', '休伯特把传票钉在了白鹿酒馆的门板上。'],
+    chronicle: [
+      {
+        season: 0,
+        date: '1362 年 · 春季',
+        title: '启封白鹿账簿',
+        text: '瘟疫刚从圣裘德河谷退潮，亡夫尸骨未寒，小叔子便带着伪造地契堵上了门。十季之内，我必须在这泥沼与丝绒撕裂的世道里活下来。',
+        tone: 'crisis'
+      }
+    ],
     ending: null
   };
 }
 
-/* ---------- 人物在场/退场状态（彻底杜绝死人/流放者仍能喝酒） ---------- */
+export function addChronicle(st: GameState, title: string, text: string, tone: ChronicleEntry['tone'] = 'dark'): void {
+  st.chronicle.push({ season: st.season, date: dateText(st), title, text, tone });
+  if (st.chronicle.length > 60) st.chronicle.shift();
+}
+
+export function addTrait(st: GameState, id: string): void {
+  if (!TRAITS[id]) return;
+  if (!st.traits.includes(id)) st.traits.push(id);
+}
+
+export function removeTrait(st: GameState, id: string): void {
+  st.traits = st.traits.filter(x => x !== id);
+}
+
+/* ---------- 人物在场/退场状态 ---------- */
 export function npcStatus(st: GameState, id: NpcId): { gone: boolean; badge: string; epitaph: string } {
   if (id === 'ines' && st.flags.inesGone) {
     return { gone: true, badge: '已遭流放', epitaph: '「柜台后空了下来，只剩墙角那只她摔碎的陶碗。再无人替你听楼上的梦话。」' };
@@ -129,7 +224,7 @@ export function fmtDelta(k: string, d?: number): string {
 export function fmtFx(fx?: Fx, npcFx?: Record<string, NpcDelta>): string {
   const out: string[] = [];
   if (fx) {
-    for (const k of ['silver', 'dignity', 'infamy', 'sanity', 'pressure'] as const) {
+    for (const k of ['silver', 'dignity', 'infamy', 'sanity', 'pressure', 'health', 'heart', 'poise'] as const) {
       if (fx[k]) out.push(fmtDelta(k, fx[k]));
     }
   }
@@ -150,19 +245,47 @@ export function dateText(st: GameState): string {
 }
 
 export function remSeasons(st: GameState): number {
+  if (st.endless) return 0;
   return Math.max(0, CFG.seasons - st.season);
 }
 
 export function effectiveTarget(st: GameState): number {
-  const base = CFG.target - (st.flags.hasAdvocate ? 5 : 0);
+  const baseTarget = DIFFICULTIES[st.difficulty]?.target ?? CFG.target;
+  const advMod = st.flags.hasAdvocate ? -6 : 0;
+  const nerveMod = st.traits.includes('iron_nerve') ? -4 : 0;
   const mod = st.trial ? st.trial.targetMod : 0;
-  return Math.max(30, base + mod);
+  return Math.max(36, baseTarget + advMod + nerveMod + mod);
 }
 
 export function choiceCost(st: GameState, ch: Choice): number {
   if (!ch.cost) return 0;
   if (ch.veraPrice && st.flags.veraDiscount) return Math.max(1, Math.floor(ch.cost / 2));
   return ch.cost;
+}
+
+/* ---------- 双层地图进入门槛（贫穷 vs 奢靡壁垒） ---------- */
+export function canEnterLoc(st: GameState, loc: LocKey): { ok: boolean; needBribe: boolean; bribeCost: number; reason: string } {
+  const L = LOCS[loc];
+  if (!L || L.realm === 'low') return { ok: true, needBribe: false, bribeCost: 0, reason: '' };
+  if (loc === 'palace') {
+    if (st.tier >= 2 || st.dignity >= 65 || st.flags.palacePass) {
+      return { ok: true, needBribe: false, bribeCost: 0, reason: '' };
+    }
+    if (st.tier === 0) return { ok: false, needBribe: false, bribeCost: 0, reason: '衣衫褴褛被卫兵持矛轰出（需先置办衣冠）' };
+    const bribe = L.bribeCost ?? 3;
+    if (st.silver >= bribe) return { ok: true, needBribe: true, bribeCost: bribe, reason: `未达呢绒衣冠 · 贿赂门卫 ${bribe} 银先令可入` };
+    return { ok: false, needBribe: false, bribeCost: bribe, reason: `需「呢绒体面」衣冠、体面 ≥65 或 ${bribe} 银先令打点门卫` };
+  }
+  if (loc === 'manor') {
+    if (st.tier >= 3 || st.npc.roland.aff >= 50 || st.flags.manorPass) {
+      return { ok: true, needBribe: false, bribeCost: 0, reason: '' };
+    }
+    if (st.tier === 0) return { ok: false, needBribe: false, bribeCost: 0, reason: '褴褛贱民不得靠近黑崖庄园半步' };
+    const bribe = L.bribeCost ?? 6;
+    if (st.silver >= bribe) return { ok: true, needBribe: true, bribeCost: bribe, reason: `未着丝绒珠翠 · 打点管家 ${bribe} 银先令混入偏厅` };
+    return { ok: false, needBribe: false, bribeCost: bribe, reason: `需「丝绒珠翠」衣冠、庄园请柬、罗兰情谊 ≥50 或 ${bribe} 银先令` };
+  }
+  return { ok: true, needBribe: false, bribeCost: 0, reason: '' };
 }
 
 function getVal(st: GameState, key: string): number {
@@ -189,6 +312,12 @@ export function testCond(st: GameState, cond?: Cond): boolean {
   if (cond.noProof && st.proofs.includes(cond.noProof)) return false;
   if (cond.item && !st.items.includes(cond.item)) return false;
   if (cond.noItem && st.items.includes(cond.noItem)) return false;
+  if (cond.trait && !st.traits.includes(cond.trait)) return false;
+  if (cond.noTrait && st.traits.includes(cond.noTrait)) return false;
+  if (cond.minTier != null && st.tier < cond.minTier) return false;
+  if (cond.maxTier != null && st.tier > cond.maxTier) return false;
+  if (cond.disaster && st.disasterId !== cond.disaster) return false;
+  if (cond.minDebt != null && st.debt < cond.minDebt) return false;
   if (cond.slot && st.proofs.length >= st.maxSlots) return false;
   return true;
 }
@@ -203,6 +332,11 @@ export function checkRate(st: GameState, chk?: Check): number {
       : 0;
   let pct = CFG.check.base + (val - chk.dc) * CFG.check.k;
   if (st.sanity <= CFG.check.dazedAt && chk.stat !== 'sanity') pct -= CFG.check.dazedPenalty;
+  if (st.health <= CFG.check.sickAt && chk.stat !== 'health') pct -= CFG.check.sickPenalty;
+  if (st.traits.includes('iron_nerve')) pct += 8;
+  if (st.traits.includes('cold_heart') && chk.stat === 'infamy') pct += 12;
+  if (st.traits.includes('velvet_bait') && (chk.npc === 'roland' || chk.stat === 'dignity')) pct += 12;
+  if (st.traits.includes('crimson_allure') && (chk.npc === 'roland' || chk.npc === 'martin' || chk.stat === 'dignity')) pct += 15;
   return clamp(Math.round(pct), CFG.check.min, CFG.check.max);
 }
 
@@ -213,6 +347,10 @@ export function checkLabel(st: GameState, chk?: Check): string {
   const statName = chk.npc
     ? `${NPCS.find(p => p.id === chk.npc)?.name ?? chk.npc}${STATS[chk.key ?? 'aff'].name}`
     : STATS[chk.stat ?? 'dignity'].name;
+  if (st.difficulty === 'ironblood') {
+    const band = rate >= 75 ? '较有把握' : rate >= 50 ? '胜负难料' : '凶多吉少';
+    return `${statName}检定 · ${band}`;
+  }
   return `${statName}检定 · 胜算 ${rate}%`;
 }
 
@@ -224,9 +362,25 @@ export function choiceState(st: GameState, ch: Choice): { ok: boolean; reason: s
     if (ch.req.slot && st.proofs.length >= st.maxSlots) return { ok: false, reason: '把柄暗格已满', cost };
     if (ch.req.proof) return { ok: false, reason: `需把柄「${PROOFS[ch.req.proof]?.name}」`, cost };
     if (ch.req.proofAny) return { ok: false, reason: '缺少对应把柄', cost };
+    if (ch.req.minTier != null) return { ok: false, reason: `需衣冠「${TIERS[ch.req.minTier]?.name}」`, cost };
     return { ok: false, reason: '条件未满足', cost };
   }
   return { ok: true, reason: '', cost };
+}
+
+function syncHeartTraits(st: GameState): void {
+  if (st.heart <= 25 && !st.traits.includes('cold_heart')) {
+    addTrait(st, 'cold_heart');
+    addChronicle(st, '心肠彻底冷硬', '你已不再为穷人的哭嚎动容。在圣裘德河谷，活下来的往往是最冷酷的那一个。', 'dark');
+  }
+  if (st.poise <= 30 && !st.traits.includes('crimson_allure')) {
+    addTrait(st, 'crimson_allure');
+    addChronicle(st, '欲海浮沉', '你一次次用身体与红烛撬开男人的钱袋与特权，却隐约听见暗处群狼互咬的喘息。', 'luxury');
+  }
+  if (st.poise >= 80 && !st.traits.includes('unbroken_will')) {
+    addTrait(st, 'unbroken_will');
+    addChronicle(st, '孤灯自持', '面对漫天觊觎与寒冬压迫，你没有交出一寸自由之身。代价沉重如铁，前路一片孤寒。', 'mercy');
+  }
 }
 
 function applyOutcome(st: GameState, out: Partial<Outcome>, cost = 0): void {
@@ -237,7 +391,11 @@ function applyOutcome(st: GameState, out: Partial<Outcome>, cost = 0): void {
     if (out.fx.infamy) st.infamy = cap(st.infamy + out.fx.infamy);
     if (out.fx.sanity) st.sanity = cap(st.sanity + out.fx.sanity);
     if (out.fx.pressure) st.pressure = cap(st.pressure + out.fx.pressure);
+    if (out.fx.health) st.health = cap(st.health + out.fx.health);
+    if (out.fx.heart) st.heart = cap(st.heart + out.fx.heart);
+    if (out.fx.poise) st.poise = cap(st.poise + out.fx.poise);
   }
+  if (out.debt) st.debt = Math.max(0, st.debt + out.debt);
   if (out.npc) {
     for (const [id, d] of Object.entries(out.npc)) {
       const ns = st.npc[id as NpcId];
@@ -266,6 +424,8 @@ function applyOutcome(st: GameState, out: Partial<Outcome>, cost = 0): void {
   }
   if (out.set) for (const f of out.set) st.flags[f] = true;
   if (out.clear) for (const f of out.clear) delete st.flags[f];
+  if (out.trait) for (const t of out.trait) addTrait(st, t);
+  if (out.loseTrait) for (const t of out.loseTrait) removeTrait(st, t);
   if (out.queue) {
     for (const [nid, delay] of out.queue) {
       if (!st.done[nid] && !st.queued.some(q => q.id === nid)) {
@@ -273,6 +433,150 @@ function applyOutcome(st: GameState, out: Partial<Outcome>, cost = 0): void {
       }
     }
   }
+  if (out.chronicle) {
+    const tone = (out.fx?.heart ?? 0) >= 8 ? 'mercy' : (out.fx?.heart ?? 0) <= -8 ? 'dark' : 'luxury';
+    addChronicle(st, '河谷手记', out.chronicle, tone);
+  }
+  syncHeartTraits(st);
+}
+
+export function applyInkEffects(st: GameState, eff: InkParsedEffects, title: string): { fxText: string; crash: string | null } {
+  applyOutcome(st, {
+    fx: eff.fx,
+    npc: eff.npc,
+    gain: eff.gain,
+    lose: eff.lose,
+    set: eff.set,
+    trait: eff.trait,
+    loseTrait: eff.loseTrait,
+    debt: eff.debtDelta || undefined,
+    chronicle: eff.chronicle
+  });
+  const fxText = fmtFx(eff.fx, eff.npc) + (eff.debtDelta ? `${fmtFx(eff.fx, eff.npc) ? ' · ' : ''}债务 ${eff.debtDelta > 0 ? '+' : '−'}${Math.abs(eff.debtDelta)}` : '');
+  if (fxText) st.logs.push(`【剧场 · ${title}】${fxText}`);
+  const crash = checkCrash(st);
+  return { fxText, crash };
+}
+
+/* ---------- 衣冠/生活水准切换与高利贷借还 ---------- */
+export function setTier(st: GameState, level: 0 | 1 | 2 | 3) {
+  if (st.ending || st.trial) return { error: '账簿已封存' };
+  const target = TIERS[level];
+  if (!target) return { error: '未知衣冠档位' };
+  if (st.tier === level) return { error: '当前已是此水准' };
+  const isUp = level > st.tier;
+  const needBuy = isUp && level > st.maxTierEver ? target.buyCost : 0;
+  if (needBuy > 0 && st.silver < needBuy) return { error: `初次置办需 ${needBuy} 银先令` };
+  if (needBuy > 0) st.silver -= needBuy;
+  const prev = st.tier;
+  st.tier = level;
+  if (level > st.maxTierEver) st.maxTierEver = level;
+  if (prev >= 3 && level <= 1) {
+    addTrait(st, 'gilded_envy');
+    st.sanity = cap(st.sanity - 8);
+    addChronicle(st, '由奢入俭之痛', '脱下丝绒貂皮换回粗麻旧裙，冷风瞬间刺透骨髓。尝过上层酒肉再跌回泥沼，比从未拥有更折磨人。', 'dark');
+  }
+  const msg = needBuy
+    ? `耗费 ${needBuy} 银先令置办「${target.name}」：${target.accessNote}。`
+    : `生活水准调整为「${target.name}」（每季维持 −${target.upkeep} 银先令）。`;
+  st.logs.push(msg);
+  return { msg, tier: target };
+}
+
+export function borrowLoan(st: GameState, principal: number) {
+  if (st.ending || st.trial) return { error: '账簿已封存' };
+  if (principal <= 0) return { error: '金额无效' };
+  if (st.debt + principal > CFG.crash.maxDebt) return { error: '银坊嫌你债台高筑，拒绝再借' };
+  st.silver += principal;
+  st.debt += principal;
+  addTrait(st, 'usury_mark');
+  const msg = `向伦巴第银坊借入 ${principal} 银先令救命（当前总债 ${st.debt}，每季复利 35%）。`;
+  st.logs.push(msg);
+  addChronicle(st, '按下银坊红指印', msg, 'crisis');
+  return { msg };
+}
+
+export function repayDebt(st: GameState, amount: number) {
+  if (st.ending || st.trial) return { error: '账簿已封存' };
+  if (st.debt <= 0) return { error: '当前并无高利贷债务' };
+  const pay = Math.min(st.debt, amount);
+  if (st.silver < pay) return { error: `银先令不足（需 ${pay}）` };
+  st.silver -= pay;
+  st.debt -= pay;
+  if (st.debt === 0) removeTrait(st, 'usury_mark');
+  const msg = st.debt === 0 ? `还清最后 ${pay} 银先令高利贷，撕毁了伦巴第银坊借据！` : `偿还 ${pay} 银先令债务，尚余 ${st.debt} 银先令。`;
+  st.logs.push(msg);
+  return { msg };
+}
+
+/* ---------- 自由生计 / 暗黑营生（沙盒主动玩法） ---------- */
+export function runVenture(st: GameState, id: VentureDef['id']) {
+  if (st.ending || st.trial) return { error: '账簿已封存' };
+  const v = VENTURES.find(x => x.id === id);
+  if (!v) return { error: '未知营生' };
+  if (v.apType === 'day' && st.ap <= 0) return { error: '本季昼行烛火已尽' };
+  if (v.apType === 'night' && st.nightAp <= 0) return { error: '本季深夜暗火已尽' };
+  if (v.cost > 0 && st.silver < v.cost) return { error: `需 ${v.cost} 银先令本钱` };
+  if (id === 'usury_lend' && st.flags.loanOut) return { error: '本季印子钱已放出，静待下季催收' };
+
+  if (v.apType === 'day') st.ap--;
+  else st.nightAp--;
+  if (v.cost > 0) st.silver -= v.cost;
+
+  let title = v.name;
+  let text = '';
+  let fx: Fx = {};
+  const roll = nextRand(st);
+
+  if (id === 'adulterate') {
+    const gain = 5 + Math.floor(roll * 3);
+    if (roll < 0.28) {
+      fx = { silver: gain, heart: -10, infamy: 9, dignity: -4, sanity: -3 };
+      text = `你往馊麦酒里多加了半勺铅白与苦艾，赚进 ${gain} 银先令。当夜两个老泥瓦匠腹痛吐血倒在巷口，流言瞬间炸开。`;
+      addChronicle(st, '铅糖毒酒', '为了几枚银币在劣酒中掺入过量铅糖，两名雇工吐血倒地。', 'dark');
+    } else {
+      fx = { silver: gain, heart: -8, infamy: 5 };
+      text = `掺了铅糖与苦艾的烈酒甜得发腻，醉汉们喝得东倒西歪竟连呼过瘾。钱箱里悄然多出 ${gain} 银先令。`;
+    }
+  } else if (id === 'usury_lend') {
+    st.flags.loanOut = true;
+    fx = { heart: -10, infamy: 5, dignity: -2 };
+    text = '你把五枚银先令放给交不起租的村邻，让他按指印承诺下季连本带利还回九枚。他磕头道谢时，眼底满是绝望的恨意。';
+    addChronicle(st, '私放印子钱', '你趁乱向走投无路的邻居放了八成季息的印子钱。', 'dark');
+  } else if (id === 'dice_den') {
+    const winRate = clamp(46 + (st.infamy >= 45 ? 12 : 0) + (st.traits.includes('iron_nerve') ? 8 : 0), 25, 78);
+    if (roll * 100 <= winRate) {
+      fx = { silver: 11, infamy: 4, sanity: 3 };
+      text = '暗巷地窖烟雾缭绕，你盯着醉醺醺的雇佣兵袖口连赢三把，一把搂回十一枚染汗的银先令（净赚 6 银先令）！';
+    } else {
+      fx = { infamy: 3, sanity: -5, health: -4 };
+      text = '对面溃兵使了灌铅骨骰，你五枚先令本钱眨眼输光，争执时还挨了一记重拳。';
+    }
+  } else if (id === 'smuggle_relic') {
+    const bonus = st.disasterId === 'second_plague' || st.disasterId === 'bishop_feast' || st.disasterId === 'silver_debase' ? 4 : 0;
+    const okRate = clamp(62 + (st.traits.includes('slum_patron') ? 14 : 0) - Math.round(st.infamy * 0.2), 30, 88);
+    if (roll * 100 <= okRate) {
+      const gross = 8 + bonus + Math.floor(nextRand(st) * 2);
+      fx = { silver: gross, infamy: 5, heart: -6 };
+      text = `趁着夜雾和${getDisaster(st).name}行情波动，你把一批镀银猪骨与走私草药高价出手，收回 ${gross} 银先令！`;
+    } else {
+      fx = { infamy: 8, dignity: -5, health: -6 };
+      text = '半路撞上教会巡逻队，四枚本钱货全被扣下，你钻进污水沟才没当场被按上枷锁。';
+    }
+  } else if (id === 'host_salon') {
+    fx = { pressure: -10, dignity: 5, sanity: 4 };
+    for (const p of NPCS) {
+      if (!npcStatus(st, p.id).gone && p.id !== 'hubert') {
+        st.npc[p.id].aff = cap(st.npc[p.id].aff + 4);
+      }
+    }
+    text = '楼上雅间烛火通明，炙羊肉与加斯科涅红酒香气四溢。几位河谷要人在酒酣耳热间替你压住了休伯特的气焰。';
+  }
+
+  applyOutcome(st, { fx });
+  st.logs.push(`【${title}】${text}`);
+  const crash = checkCrash(st);
+  return { title, text, fxText: fmtFx(fx), crash };
 }
 
 export interface LedgerRow {
@@ -281,58 +585,86 @@ export interface LedgerRow {
   note?: string;
 }
 
-export function calcLedger(st: GameState): { rows: LedgerRow[]; net: number } {
+export function calcLedger(st: GameState): { rows: LedgerRow[]; net: number; debtInterest: number } {
   const rows: LedgerRow[] = [];
+  const dis = getDisaster(st);
+  const diff = DIFFICULTIES[st.difficulty];
+  const isWinter = st.season % 4 === 3;
+  const tierDef = TIERS[st.tier];
+
   const baseGross =
-    4 +
+    6 +
     (st.items.includes('cellar_key') ? 1 : 0) +
     (st.flags.inesPartner && !st.flags.inesGone ? 1 : 0) +
     (st.flags.inesSaved && !st.flags.inesGone ? 1 : 0) +
-    (st.flags.cellarRepaired ? 1 : 0);
+    (st.flags.cellarRepaired ? 1 : 0) +
+    (st.traits.includes('scorned_prey') ? -1 : 0) +
+    (dis.grossMod ?? 0);
   rows.push({
     label: '白鹿酒馆毛利',
-    val: baseGross,
-    note: st.items.includes('cellar_key') ? '含酒窖钥匙' : '酒窖钥匙已失'
+    val: Math.max(0, baseGross),
+    note: dis.grossMod ? `受「${dis.name}」冲击` : st.traits.includes('scorned_prey') ? '遭众权贵联合刁难 −1' : st.items.includes('cellar_key') ? '含酒窖钥匙' : '酒窖钥匙已失'
   });
 
-  if (st.flags.upgRooms) rows.push({ label: '楼上雅间包房净赚', val: 3 });
+  if (st.flags.upgRooms) rows.push({ label: '楼上雅间包房', val: 2 });
+  if (st.traits.includes('crimson_allure') || st.poise <= 35) {
+    rows.push({ label: '红烛酒客与贵客打赏', val: 2, note: '欲海诱利' });
+  }
 
   const dignityBonus = st.dignity >= 70 ? 2 : st.dignity < 35 ? -2 : 0;
   if (dignityBonus !== 0) {
     rows.push({ label: dignityBonus > 0 ? '熟客体面溢价' : '名声败坏客流流失', val: dignityBonus });
   }
   if (st.flags.maltStock) rows.push({ label: '囤积黑麦芽盈利', val: 5 });
-  if (st.flags.cheapGrain) rows.push({ label: '黑麦熟客折让', val: 1 });
+  if (st.flags.loanOut) rows.push({ label: '私放印子钱连本带利', val: 9, note: '血汗高息' });
+  if (st.flags.cheapGrain) rows.push({ label: '低价黑麦折让', val: 1 });
   if (st.flags.veraPartner && !st.flags.veraGone) rows.push({ label: '后巷黑药代卖分成', val: 3 });
 
   const rent = st.flags.heriotAle ? 1 : 2;
   rows.push({ label: '麦田佃租进项', val: rent });
 
-  let tithe = -3;
+  let tithe = -3 - diff.upkeepMod;
   if (st.flags.martinLeashed || st.flags.martinFavour || st.flags.taxBribed) tithe = 0;
-  else if (st.flags.martinSpurned) tithe = -4;
+  else if (st.flags.martinSpurned) tithe = -4 - diff.upkeepMod;
   else if (st.flags.martinOwes || st.npc.martin.aff >= 60) tithe = -2;
+  if (dis.taxMod) tithe += dis.taxMod;
   rows.push({
-    label: '教区什一税与酒税',
+    label: '教区什一税与苛捐',
     val: tithe,
-    note: tithe === 0 ? '已获宽限/改账' : st.flags.martinOwes ? '马丁人情折让' : ''
+    note: dis.taxMod ? `含「${dis.name}」加征` : tithe === 0 ? '已获宽限/改账' : ''
   });
 
-  const upkeep = st.season % 4 === 3 ? -4 : -3;
-  rows.push({ label: st.season % 4 === 3 ? '冬日柴薪与酒水损耗' : '柴薪与酒水损耗', val: upkeep });
+  const lifeCost = -(tierDef.upkeep + (isWinter ? tierDef.winterExtra : 0) + Math.abs(dis.upkeepMod ?? 0));
+  rows.push({
+    label: `生活衣冠与柴薪（${tierDef.name}）`,
+    val: lifeCost,
+    note: isWinter ? '寒冬加耗' : dis.upkeepMod ? dis.name : ''
+  });
+
+  const debtInterest = st.debt > 0 ? Math.max(1, Math.ceil(st.debt * CFG.debtInterest)) : 0;
+  if (debtInterest > 0) {
+    rows.push({
+      label: '伦巴第高利贷季息（35%）',
+      val: -debtInterest,
+      note: `本金 ${st.debt} 滚息`
+    });
+  }
 
   const net = rows.reduce((a, r) => a + r.val, 0);
-  return { rows, net };
+  return { rows, net, debtInterest };
 }
 
 export function checkCrash(st: GameState): string | null {
   if (st.ending) return st.ending;
   const c = CFG.crash;
   if (st.flags.hubertBride) return (st.ending = 'hubert_bride');
+  if (st.poise <= c.poise) return (st.ending = 'torn_apart');
+  if (st.health <= c.health) return (st.ending = 'plague_death');
   if (st.sanity <= c.sanity) return (st.ending = 'madness');
   if (st.infamy >= c.infamy) return (st.ending = 'heresy');
   if (st.pressure >= c.pressure) return (st.ending = 'seizure');
-  if (st.dignity <= c.dignity || (st.dignity <= 38 && st.infamy >= 70)) return (st.ending = 'disgrace');
+  if (st.dignity <= c.dignity || (st.dignity <= 28 && st.infamy >= 78)) return (st.ending = 'disgrace');
+  if (st.debt >= c.maxDebt) return (st.ending = 'usury_slave');
   if (st.debtSeasons >= c.debtSeasons) return (st.ending = 'bondage');
   return null;
 }
@@ -340,12 +672,16 @@ export function checkCrash(st: GameState): string | null {
 export function resolveFinalEnding(st: GameState): string {
   const tgt = effectiveTarget(st);
   if (st.silver >= tgt) {
+    if (st.tier >= 3 && (st.traits.includes('velvet_bait') || st.flags.manorPass)) return 'win_velvet';
+    if (st.poise <= 28 && (st.heart <= 42 || st.traits.includes('crimson_allure'))) return 'win_siren';
+    if (st.heart <= 25 && (st.traits.includes('cold_heart') || st.traits.includes('blood_ledger'))) return 'win_tyrant';
+    if (st.dignity >= 65 && st.infamy <= 30 && st.heart >= 50 && st.poise < 88) return 'win_clean';
+    if (st.poise >= 80 && st.traits.includes('unbroken_will')) return 'win_unbroken';
     if (st.flags.inesPact) return 'win_ines';
     if (st.flags.thomasPact) return 'win_thomas';
     if (st.flags.rolandBetrothed) return 'win_roland';
     if (st.flags.hubertExposed) return 'win_exposed';
-    if (st.dignity >= 65 && st.infamy <= 30) return 'win_clean';
-    if (st.infamy >= 60) return 'win_dark';
+    if (st.infamy >= 55 || st.heart <= 35) return 'win_dark';
     return 'win_plain';
   }
   const hasLegalEdge =
@@ -358,10 +694,21 @@ export function resolveFinalEnding(st: GameState): string {
     return 'narrow_legal';
   }
   if (st.flags.rolandBetrothed || st.npc.roland.aff >= 70) return 'lose_roland';
+  if (st.poise >= 78 || st.traits.includes('unbroken_will')) return 'frozen_martyr';
   return 'lose';
 }
 
-/* ---------- 锁定抽取：peek 队列不删除，暂退不会丢事件也不会刷 RNG ---------- */
+export function enterEndless(st: GameState): void {
+  st.ending = null;
+  st.trial = null;
+  st.endless = true;
+  st.ap = CFG.ap;
+  st.nightAp = CFG.nightAp;
+  st.pressure = Math.min(st.pressure, 40);
+  addChronicle(st, '踏入无尽暗斗', '十季终审已过，白鹿保住了钥匙。但圣裘德河谷的权力、瘟疫与饥荒远未停歇，真正的长夜才刚开始。', 'luxury');
+}
+
+/* ---------- 锁定抽取：peek 队列不删除 ---------- */
 export function pickStorylet(st: GameState, loc: LocKey): StoryNode | null {
   const lockedId = st.pendingLoc[loc];
   if (lockedId) {
@@ -370,7 +717,6 @@ export function pickStorylet(st: GameState, loc: LocKey): StoryNode | null {
     delete st.pendingLoc[loc];
   }
 
-  // 1. 优先查看已到期的连锁队列（只 peek，解决后才 splice）
   const qItem = st.queued.find(q => {
     if (q.due > st.season) return false;
     const node = STORY_NODES.find(n => n.id === q.id);
@@ -382,7 +728,6 @@ export function pickStorylet(st: GameState, loc: LocKey): StoryNode | null {
     return node;
   }
 
-  // 2. 常规候选池（排除 fallback / crisis / chain / beat）
   const pool = STORY_NODES.filter(n => {
     if (n.loc !== loc || n.fallback || n.crisis || n.chain || n.beat) return false;
     if (n.once && st.done[n.id]) return false;
@@ -420,13 +765,25 @@ export function pickCrisis(st: GameState): StoryNode | null {
   return list[0] ?? null;
 }
 
-export function visit(st: GameState, loc: LocKey): StoryNode | null {
-  if (st.ending || st.trial || st.ap <= 0) return null;
+export function visit(st: GameState, loc: LocKey, night = false): { node?: StoryNode; error?: string; bribed?: number } {
+  if (st.ending || st.trial) return { error: '账簿已封存' };
+  if (night && st.nightAp <= 0) return { error: '本季深夜暗火已尽' };
+  if (!night && st.ap <= 0) return { error: '本季昼行烛火已尽' };
+
+  const gate = canEnterLoc(st, loc);
+  if (!gate.ok) return { error: gate.reason };
+
   const node = pickStorylet(st, loc);
-  if (!node) return null;
-  st.activeEvent = { id: node.id, crisis: false };
+  if (!node) return { error: '此刻无事发生' };
+  let bribed = 0;
+  if (gate.needBribe && gate.bribeCost > 0) {
+    st.silver -= gate.bribeCost;
+    bribed = gate.bribeCost;
+    st.logs.push(`打点门卫花费 ${bribed} 银先令，得以踏入${LOCS[loc].name}。`);
+  }
+  st.activeEvent = { id: node.id, crisis: false, night };
   st.codex[node.id] = true;
-  return node;
+  return { node, bribed };
 }
 
 export function resolveChoice(st: GameState, idx: number) {
@@ -451,8 +808,12 @@ export function resolveChoice(st: GameState, idx: number) {
 
   const wasCrisis = st.activeEvent.crisis;
   const wasBeat = !!st.activeEvent.beat;
+  const wasNight = !!st.activeEvent.night;
 
-  if (!wasCrisis && !wasBeat) st.ap = Math.max(0, st.ap - 1);
+  if (!wasCrisis && !wasBeat) {
+    if (wasNight) st.nightAp = Math.max(0, st.nightAp - 1);
+    else st.ap = Math.max(0, st.ap - 1);
+  }
   st.seen[node.id] = st.season;
   if (node.once) st.done[node.id] = true;
   st.codex[node.id] = true;
@@ -462,25 +823,30 @@ export function resolveChoice(st: GameState, idx: number) {
   st.logs.push(`【${node.title}】${out.text}`);
   const crash = checkCrash(st);
 
-  // 多拍续幕（不额外扣烛火，不弹中断）
+  if (!crash && out.ink) {
+    st.activeEvent = null;
+    return { node, choice: ch, outcome: out, rolled, crash: null, chainedTo: null, launchInk: out.ink };
+  }
+
   if (!crash && out.next) {
     const nextNode = STORY_NODES.find(n => n.id === out.next);
     if (nextNode) {
-      st.activeEvent = { id: nextNode.id, crisis: wasCrisis, beat: true };
+      st.activeEvent = { id: nextNode.id, crisis: wasCrisis, beat: true, night: wasNight };
       st.codex[nextNode.id] = true;
-      return { node, choice: ch, outcome: out, rolled, crash: null, chainedTo: nextNode };
+      return { node, choice: ch, outcome: out, rolled, crash: null, chainedTo: nextNode, launchInk: null };
     }
   }
 
   st.activeEvent = null;
-  return { node, choice: ch, outcome: out, rolled, crash, chainedTo: null };
+  return { node, choice: ch, outcome: out, rolled, crash, chainedTo: null, launchInk: null };
 }
 
 export function rest(st: GameState) {
   if (st.ending || st.trial || st.ap <= 0) return null;
   st.ap--;
   st.sanity = cap(st.sanity + CFG.rest.sanity);
-  const msg = '插上门闩熄灯歇息，难得睡了一个无梦的安稳觉。';
+  st.health = cap(st.health + CFG.rest.health);
+  const msg = '插上门闩熄灯歇息，喝下一碗热麦粥，难得睡了一个安稳觉（理智 +10 · 体魄 +8）。';
   st.logs.push(msg);
   return { msg };
 }
@@ -500,14 +866,14 @@ export function buyUpgrade(st: GameState, upgradeId: string) {
 }
 
 export function canEarlyTrial(st: GameState): boolean {
-  if (st.ending || st.trial) return false;
+  if (st.ending || st.trial || st.endless) return false;
   const tgt = effectiveTarget(st);
   return st.silver >= tgt && (!!st.flags.hubertExposed || !!st.flags.hubertPoisoned);
 }
 
-/* ---------- 人物互动：gift / favor (6人专属) / scheme ---------- */
+/* ---------- 人物互动 ---------- */
 export function interactNpc(st: GameState, id: NpcId, action: 'gift' | 'favor' | 'gossip' | 'scheme') {
-  if (st.ending || st.trial || st.ap <= 0) return { error: '本季烛火已尽' };
+  if (st.ending || st.trial || st.ap <= 0) return { error: '本季昼行烛火已尽' };
   const p = NPCS.find(x => x.id === id);
   const ns = st.npc[id];
   if (!p || !ns) return { error: '未知人物' };
@@ -517,7 +883,8 @@ export function interactNpc(st: GameState, id: NpcId, action: 'gift' | 'favor' |
   if (action === 'gift') {
     if (st.silver < CFG.gift.cost) return { error: `需 ${CFG.gift.cost} 银先令` };
     st.silver -= CFG.gift.cost;
-    ns.aff = cap(ns.aff + CFG.gift.aff);
+    const affBoost = st.traits.includes('mercy_wound') && (id === 'ines' || id === 'thomas') ? CFG.gift.aff + 3 : CFG.gift.aff;
+    ns.aff = cap(ns.aff + affBoost);
     ns.sus = cap(ns.sus + CFG.gift.sus);
     applyOutcome(st, { fx: p.gift });
     st.ap--;
@@ -583,12 +950,12 @@ export function interactNpc(st: GameState, id: NpcId, action: 'gift' | 'favor' |
     if (id === 'vera') {
       const price = st.flags.veraDiscount ? 1 : 3;
       if (st.silver < price) return { error: `需 ${price} 银先令` };
-      if (st.items.includes('calm_vial')) return { error: '随身已有安神苦药' };
       st.silver -= price;
-      st.items.push('calm_vial');
+      st.health = cap(st.health + 14);
+      if (!st.items.includes('calm_vial')) st.items.push('calm_vial');
       ns.aff = cap(ns.aff + 3);
       st.ap--;
-      const msg = `以 ${price} 银先令从维拉处暗购了一瓶「安神苦药」${st.flags.veraDiscount ? '（已享半价优惠）' : ''}。`;
+      const msg = `以 ${price} 银先令从维拉处购得疗伤草膏与「安神苦药」（体魄 +14）${st.flags.veraDiscount ? '（已享半价）' : ''}。`;
       st.logs.push(msg);
       return { msg, crash: checkCrash(st) };
     }
@@ -600,7 +967,7 @@ export function interactNpc(st: GameState, id: NpcId, action: 'gift' | 'favor' |
   st.silver -= CFG.scheme.cost;
   st.ap--;
   const rate = clamp(
-    CFG.scheme.base - Math.round(ns.sus * 0.5) + (st.flags.gossipEdge ? 15 : 0),
+    CFG.scheme.base - Math.round(ns.sus * 0.5) + (st.flags.gossipEdge ? 15 : 0) + (st.traits.includes('slum_patron') ? 15 : 0),
     15,
     95
   );
@@ -679,6 +1046,9 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
     if (st.proofs.includes('bailiff_bribe')) {
       opts.push({ id: 'r1_bribe', label: '抖出法警收贿凭条，震慑公堂', hint: '终审银款门槛 −8 · 体面 +6' });
     }
+    if (st.proofs.includes('baron_ledger')) {
+      opts.push({ id: 'r1_baron', label: '亮出黑崖男爵走私账页，迫使庄园书记低头', hint: '终审银款门槛 −12 · 满堂死寂' });
+    }
     if (st.proofs.includes('clerk_testimony') || st.flags.hubertDoubted) {
       opts.push({ id: 'r1_clerk', label: '宣读主教府葬礼名册日期，质疑死人立契', hint: '终审银款门槛 −5 · 确立伪契疑点' });
     }
@@ -687,12 +1057,15 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
   }
 
   if (tr.round === 2) {
-    const text = `地契争执暂落，教区总铎的书记员却起身翻开案卷，冷声发难：「按庄园习惯法，寡妇守产须『守寡且贞洁』。${
-      st.infamy >= 55 ? '如今河谷流言沸腾，说你放贷、私通、勾结后巷巫婆——你拿什么证明清白？' : '既要续掌白鹿，请出示教区品行担保或宣誓助讼人。'
-    }${st.flags.notaryDead ? '暗地里还有人窃窃私语河里那具断指浮尸。' : ''}」`;
+    const text = `地契争执暂落，教区总铎的书记员起身翻开案卷，冷声发难：「按庄园习惯法，寡妇守产须『守寡且贞洁』。${
+      st.infamy >= 55 ? '如今河谷流言沸腾，说你放高利贷、私通、出入奢靡夜宴——你拿什么证明清白？' : '既要续掌白鹿，请出示教区品行担保或宣誓助讼人。'
+    }${st.traits.includes('cold_heart') ? '堂下几个破产穷邻正死死盯着你的鞋尖低声诅咒。' : ''}」`;
     const opts: TrialOption[] = [];
-    if (st.flags.thomasWitness || st.flags.thomasBond) {
-      opts.push({ id: 'r2_thomas', label: '呈上托马斯神父亲笔盖印的「守寡贞洁证明」', hint: '免除教会附加罚金 · 终审门槛 −4' });
+    if (st.flags.thomasWitness || st.flags.thomasBond || st.traits.includes('corrupted_altar')) {
+      opts.push({ id: 'r2_thomas', label: '呈上托马斯神父亲笔盖印的「守寡贞洁证明」', hint: '免除教会附加罚金 · 终审门槛 −5' });
+    }
+    if (st.proofs.includes('bishop_mistress')) {
+      opts.push({ id: 'r2_bishop', label: '暗中将主教私生子密录滑到总铎案前', hint: '总铎冷汗直流当庭撤诉 · 门槛 −8 · 恶名 −12' });
     }
     if (st.flags.grainWitness || st.flags.seekWitness) {
       opts.push({ id: 'r2_witness', label: '请老卖谷人与河谷街坊齐声宣誓助讼', hint: '全村作保，化解流言 · 体面 +5' });
@@ -711,7 +1084,6 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
     return { title: '终审第二幕 · 教区质询', seal: 'chalice', text, options: opts };
   }
 
-  // Round 3: 过秤点银与最终归宿拍板
   const enough = st.silver >= tgt;
   const text = enough
     ? `铜秤在教堂石阶上稳稳停住——你交出的 ${st.silver} 银先令足数盖过了 ${tgt} 银先令的终审门槛！休伯特脸色惨白如死尸，整片圣裘德河谷屏息看着你。钥匙保住了，现在由你亲手决定白鹿与自己的余生归宿。`
@@ -719,6 +1091,18 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
   const opts: TrialOption[] = [];
 
   if (enough) {
+    if (st.poise >= 80 && st.traits.includes('unbroken_will')) {
+      opts.push({ id: 'end:win_unbroken', label: '孤灯不屈，握紧完完整整只属于自己的钥匙：《孤灯与自由之身》', hint: '坚守结局：历经万难未曾屈身，真正赢回自由' });
+    }
+    if (st.poise <= 28 && (st.heart <= 38 || st.traits.includes('crimson_allure'))) {
+      opts.push({ id: 'end:win_siren', label: '红烛摇曳，将众狼踩在丝绒裙下：《红烛女皇 · 驯狼者》', hint: '反噬结局：以欲望作饵驯服整条河谷' });
+    }
+    if (st.heart <= 25 && (st.traits.includes('cold_heart') || st.traits.includes('blood_ledger'))) {
+      opts.push({ id: 'end:win_tyrant', label: '披上貂皮冷笑接过地契：《镜中的休伯特》', hint: '铁血异化结局：屠龙者终成恶龙' });
+    }
+    if (st.tier >= 3 && (st.traits.includes('velvet_bait') || st.flags.manorPass)) {
+      opts.push({ id: 'end:win_velvet', label: '举杯踏向黑崖庄园石阶：《丝绒与白骨》', hint: '阶层跃迁结局：踏碎底层踏入奢靡上层' });
+    }
     if (st.flags.inesPact) {
       opts.push({ id: 'end:win_ines', label: '朝廊下的伊内丝颔首：执掌《双姝暗账》', hint: '结局：双姝暗账（地下情报女王）' });
     }
@@ -731,7 +1115,7 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
     if (st.flags.hubertExposed) {
       opts.push({ id: 'end:win_exposed', label: '命法警将休伯特押上颈手枷：《颈手枷上的休伯特》', hint: '结局：大仇得报，逐出河谷' });
     }
-    const defWin = st.dignity >= 65 && st.infamy <= 30 ? 'win_clean' : st.infamy >= 60 ? 'win_dark' : 'win_plain';
+    const defWin = st.dignity >= 65 && st.infamy <= 30 && st.heart >= 55 ? 'win_clean' : st.infamy >= 55 || st.heart <= 35 ? 'win_dark' : 'win_plain';
     opts.push({ id: `end:${defWin}`, label: '独自收起传票与钥匙，今夜照常点灯开张', hint: `结局：${ENDINGS[defWin].title}` });
   } else {
     const hasLegal = st.flags.hubertExposed || st.flags.hubertDoubted || st.flags.thomasWitness || st.flags.grainWitness || st.flags.seekWitness;
@@ -740,6 +1124,9 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
     }
     if (st.flags.rolandBetrothed || st.npc.roland.aff >= 70) {
       opts.push({ id: 'end:lose_roland', label: '接下罗兰砸上秤盘的沉重聘礼钱袋', hint: '代价结局：聘礼与锁链' });
+    }
+    if (st.poise >= 78 || st.traits.includes('unbroken_will')) {
+      opts.push({ id: 'end:frozen_martyr', label: '宁折不弯交出钥匙，在雪夜里叩问坚守的代价', hint: '悲剧结局：孤寒殉道者' });
     }
     opts.push({ id: 'end:lose', label: '摘下腰间酒窖钥匙，放在旧账簿上', hint: '失守结局：交出白鹿的钥匙' });
   }
@@ -769,6 +1156,11 @@ export function chooseTrial(st: GameState, optId: string): { done: boolean; endi
       st.dignity = cap(st.dignity + 6);
       tr.targetMod -= 8;
       note = '法警收贿凭条震慑全场，终审银款门槛直降 8 银先令！';
+    } else if (optId === 'r1_baron') {
+      st.proofs = st.proofs.filter(x => x !== 'baron_ledger');
+      st.flags.hubertExposed = true;
+      tr.targetMod -= 12;
+      note = '黑崖男爵走私账页令庄园书记冷汗直流，终审门槛暴降 12 银先令！';
     } else if (optId === 'r1_clerk') {
       st.proofs = st.proofs.filter(x => x !== 'clerk_testimony');
       st.flags.hubertDoubted = true;
@@ -783,8 +1175,13 @@ export function chooseTrial(st: GameState, optId: string): { done: boolean; endi
   if (tr.round === 2) {
     let note = '品行质询落幕。';
     if (optId === 'r2_thomas') {
-      tr.targetMod -= 4;
-      note = '教区贞洁证明盖印清晰，总铎无可挑剔，门槛再降 4 银先令。';
+      tr.targetMod -= 5;
+      note = '教区贞洁证明盖印清晰，总铎无可挑剔，门槛再降 5 银先令。';
+    } else if (optId === 'r2_bishop') {
+      st.proofs = st.proofs.filter(x => x !== 'bishop_mistress');
+      st.infamy = cap(st.infamy - 12);
+      tr.targetMod -= 8;
+      note = '主教密录让总铎当场失声，门槛再降 8 银先令！';
     } else if (optId === 'r2_witness') {
       st.dignity = cap(st.dignity + 5);
       note = '老卖谷人与街坊齐声发誓作保，教会流言不攻自破。';
@@ -811,40 +1208,79 @@ export function chooseTrial(st: GameState, optId: string): { done: boolean; endi
   return { done: true, ending: st.ending, note: ENDINGS[st.ending].title };
 }
 
-/* ---------- 换季结算 ---------- */
+/* ---------- 换季结算（含灾变牌、生活阶层、体魄、复利债务） ---------- */
 export function advanceSeason(st: GameState, interactiveTrial = false) {
   if (st.ending) return { ending: st.ending };
   const oldDate = dateText(st);
+  const dis = getDisaster(st);
+  const diff = DIFFICULTIES[st.difficulty];
+  const tierDef = TIERS[st.tier];
+  const isWinter = st.season % 4 === 3;
+
   const ledger = calcLedger(st);
   st.silver += ledger.net;
+  // 若有债务且结余后仍无力清偿，复利本金亦可能滚入债务压力
+  if (st.debt > 0 && st.silver < 0) {
+    st.debt += Math.min(8, Math.abs(st.silver));
+  }
+
   delete st.flags.maltStock;
   delete st.flags.taxBribed;
-  st.pendingLoc = {}; // 新一季清空地点锁定
+  delete st.flags.loanOut;
+  st.pendingLoc = {};
 
   if (st.silver < 0) st.debtSeasons++;
   else st.debtSeasons = 0;
 
-  const isWinter = st.season % 4 === 3;
-  let sanDelta = isWinter ? CFG.perSeason.sanityWinter : CFG.perSeason.sanity;
+  // 理智结算
+  let sanDelta = (isWinter ? CFG.perSeason.sanityWinter : CFG.perSeason.sanity) + tierDef.sanityPerSeason;
   if (st.flags.martinFavour) sanDelta -= 3;
   if (st.flags.notaryDead) sanDelta -= 1;
   if (st.flags.thomasBond) sanDelta += 1;
-  if (st.flags.veraPartner && !st.flags.veraGone) st.infamy = cap(st.infamy + 2);
-  if (st.infamy >= 60) st.dignity = cap(st.dignity - 4);
+  if (st.traits.includes('blood_ledger')) sanDelta -= 2;
+  if (st.traits.includes('gilded_envy') && st.tier <= 1) sanDelta -= 4;
+  if (st.traits.includes('unbroken_will')) sanDelta -= 2;
+  if (st.poise <= 30) sanDelta -= 3;
   st.sanity = cap(st.sanity + sanDelta);
-  st.infamy = cap(st.infamy + CFG.perSeason.infamy);
 
-  let pDelta: number = CFG.perSeason.pressure;
-  if (st.flags.hubertExposed) pDelta = 0;
-  else if (st.flags.hubertPoisoned) pDelta = 2;
-  else if (st.flags.rolandPatron) pDelta = 3;
-  else if (st.flags.rolandOwes) pDelta = 4;
-  else if (st.npc.hubert.aff >= 60) pDelta = 4;
+  // 体魄结算
+  let hpDelta = tierDef.healthPerSeason + (isWinter ? CFG.perSeason.healthWinter : 0) + (dis.healthMod ?? 0);
+  if (st.traits.includes('plague_scar') && isWinter) hpDelta -= 5;
+  st.health = cap(st.health + hpDelta);
+
+  // 体面 & 恶名结算
+  let digDelta = tierDef.dignityPerSeason;
+  if (st.infamy >= 60) digDelta -= 4;
+  if (st.traits.includes('mercy_wound')) digDelta += 2;
+  if (st.traits.includes('unbroken_will')) digDelta += 3;
+  if (st.traits.includes('usury_mark')) digDelta -= 2;
+  st.dignity = cap(st.dignity + digDelta);
+
+  let infDelta = CFG.perSeason.infamy + (dis.infamyMod ?? 0);
+  if (st.flags.veraPartner && !st.flags.veraGone) infDelta += 2;
+  if (st.traits.includes('velvet_bait')) infDelta += 2;
+  if (st.traits.includes('crimson_allure') || st.poise <= 30) infDelta += 2;
+  st.infamy = cap(st.infamy + infDelta);
+
+  // 压迫度结算
+  let pDelta: number = CFG.perSeason.pressure + diff.pressureMod + (dis.pressureMod ?? 0);
+  if (st.flags.hubertExposed) pDelta = Math.max(0, (dis.pressureMod ?? 0));
+  else if (st.flags.hubertPoisoned) pDelta = 2 + (dis.pressureMod ?? 0);
+  else if (st.flags.rolandPatron) pDelta = 3 + (dis.pressureMod ?? 0);
+  else if (st.flags.rolandOwes) pDelta = 4 + (dis.pressureMod ?? 0);
+  else if (st.npc.hubert.aff >= 60) pDelta = 4 + (dis.pressureMod ?? 0);
+  if (st.flags.upgRooms) pDelta += 1;
   if (st.flags.upgGuards) pDelta = Math.max(0, pDelta - 4);
+  if (st.traits.includes('cold_heart')) pDelta = Math.max(0, pDelta - 2);
+  if (st.traits.includes('blood_ledger')) pDelta = Math.max(0, pDelta - 2);
+  if (st.traits.includes('mercy_wound')) pDelta += 1;
+  if (st.traits.includes('unbroken_will')) pDelta += 2;
+  if (st.traits.includes('scorned_prey')) pDelta += 2;
   if (st.flags.rolandEnemy) pDelta += 3;
   else if (st.flags.rolandSpurned) pDelta += 2;
   st.pressure = cap(st.pressure + pDelta);
 
+  // 把柄反噬失窃
   const stolen: string[] = [];
   for (let i = st.proofs.length - 1; i >= 0; i--) {
     const pf = PROOFS[st.proofs[i]];
@@ -860,11 +1296,12 @@ export function advanceSeason(st: GameState, interactiveTrial = false) {
 
   st.season++;
   st.ap = CFG.ap;
+  st.nightAp = CFG.nightAp;
 
   const crash = checkCrash(st);
   if (crash) return { ledger, ending: crash };
 
-  if (st.season >= CFG.seasons) {
+  if (!st.endless && st.season >= CFG.seasons) {
     if (interactiveTrial) {
       startTrial(st, false);
       return { ledger, trial: st.trial };
@@ -873,13 +1310,18 @@ export function advanceSeason(st: GameState, interactiveTrial = false) {
     return { ledger, ending: st.ending };
   }
 
+  // 翻开新一季历史灾变牌
+  const nextDis = pickSeasonDisaster(st);
+  st.disasterId = nextDis.id;
+  addChronicle(st, `${dateText(st)} · ${nextDis.name}`, nextDis.desc, 'crisis');
+
   st.logs = [
-    `翻过 ${oldDate} 的账页，本季净结余 ${ledger.net >= 0 ? '+' : '−'}${Math.abs(ledger.net)} 银先令。`,
+    `翻过 ${oldDate}，净结余 ${ledger.net >= 0 ? '+' : '−'}${Math.abs(ledger.net)} 银先令；新季大势【${nextDis.name}】。`,
     stolen.length
       ? `暗格被人撬开，「${stolen.join('、')}」不翼而飞。`
-      : st.flags.notaryDead
-        ? '夜里仍梦见河里那具断指浮尸（理智 −1），新季三盏烛火已点亮。'
-        : '新季开张，柜台上的三盏烛火重新点亮。'
+      : st.debt > 0
+        ? `银坊复利债务尚余 ${st.debt} 银先令，三盏昼火与一盏深夜暗火已燃起。`
+        : '新季开张，三盏昼火与一盏深夜暗火已点亮。'
   ];
 
   const crisis = pickCrisis(st);
@@ -887,7 +1329,7 @@ export function advanceSeason(st: GameState, interactiveTrial = false) {
     st.activeEvent = { id: crisis.id, crisis: true };
     st.codex[crisis.id] = true;
   }
-  return { ledger, crisis, stolen };
+  return { ledger, crisis, stolen, disaster: nextDis };
 }
 
 export function npcLine(st: GameState, id: NpcId): string {
@@ -900,15 +1342,18 @@ export function npcLine(st: GameState, id: NpcId): string {
     return '「泥地里的手套我还没忘，寡妇。终审前河谷的风雪大得很，好自为之。」';
   }
   if (ns.sus >= 75) return p.lines.wary;
+  if ((st.heart <= 28 || st.traits.includes('cold_heart')) && p.lines.ruthless) {
+    return p.lines.ruthless;
+  }
   if (ns.aff >= 70) return p.lines.high;
   if (ns.aff >= 40) return p.lines.mid;
   return p.lines.low;
 }
 
-/* ---------- 持久化（单局存档 + 跨周目永久元档案 + 偏好） ---------- */
-const SAVE_KEY = 'whl_save_v20';
-const META_KEY = 'whl_meta_v20';
-const PREF_KEY = 'whl_prefs_v20';
+/* ---------- 持久化（v3.0 单局存档 + 永久元档案 + 偏好） ---------- */
+const SAVE_KEY = 'whl_save_v30';
+const META_KEY = 'whl_meta_v30';
+const PREF_KEY = 'whl_prefs_v30';
 
 export function serializeSave(st: GameState): string {
   return JSON.stringify(st);
@@ -918,8 +1363,16 @@ export function deserializeSave(raw: string): GameState | null {
   try {
     const obj = JSON.parse(raw);
     if (!obj || typeof obj !== 'object' || typeof obj.season !== 'number' || !obj.npc) return null;
-    const base = fresh(obj.seed);
-    return { ...base, ...obj, npc: { ...base.npc, ...obj.npc }, pendingLoc: obj.pendingLoc || {} };
+    const base = fresh(obj.seed, obj.difficulty === 'ironblood' ? 'ironblood' : 'chronicle');
+    return {
+      ...base,
+      ...obj,
+      npc: { ...base.npc, ...obj.npc },
+      pendingLoc: obj.pendingLoc || {},
+      traits: Array.isArray(obj.traits) ? obj.traits : [],
+      chronicle: Array.isArray(obj.chronicle) ? obj.chronicle : base.chronicle,
+      doneTheaters: obj.doneTheaters || {}
+    };
   } catch {
     return null;
   }
@@ -952,13 +1405,14 @@ export function clearSave(): void {
 }
 
 export function loadMeta(): MetaProfile {
-  const def: MetaProfile = { codex: {}, endings: {}, runs: 0, wins: 0, bestSilver: 0 };
+  const def: MetaProfile = { codex: {}, endings: {}, theaters: {}, runs: 0, wins: 0, bestSilver: 0 };
   try {
     if (typeof localStorage === 'undefined') return def;
     const obj = JSON.parse(localStorage.getItem(META_KEY) || '{}');
     return {
       codex: obj.codex || {},
       endings: obj.endings || {},
+      theaters: obj.theaters || {},
       runs: obj.runs || 0,
       wins: obj.wins || 0,
       bestSilver: obj.bestSilver || 0
@@ -977,6 +1431,7 @@ export function saveMeta(m: MetaProfile): void {
 export function syncMetaFromRun(st: GameState): MetaProfile {
   const m = loadMeta();
   for (const id of Object.keys(st.codex)) m.codex[id] = true;
+  for (const id of Object.keys(st.doneTheaters)) m.theaters[id] = true;
   if (st.silver > m.bestSilver) m.bestSilver = st.silver;
   if (st.ending && !m.endings[st.ending]) {
     m.endings[st.ending] = true;

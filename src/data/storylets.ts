@@ -1,8 +1,10 @@
 import type { StoryNode } from './schema';
 import { M1_EXPANSION_NODES } from './storylets_m1';
+import { STORY_NODES_V3 } from './storylets_v3';
+import { STORY_NODES_DESIRE } from './storylets_desire';
 
 /**
- * 白鹿账簿 v1.6 (M1 完整内容版) — 55 个成人向暗黑中世纪 Storylet（1362 年圣裘德河谷）
+ * 白鹿账簿 v3.0 — 103 个成人向暗黑中世纪 Storylet + 10 场开源 inkjs 多回合深度剧场
  */
 const BASE_NODES: StoryNode[] = [
   /* ===================== 酒馆厅堂（tavern） ===================== */
@@ -372,7 +374,7 @@ const BASE_NODES: StoryNode[] = [
     ]
   },
   {
-    id: 'aly_cough', title: '咳血的冬天', loc: 'alley', seal: 'rose', weight: 0, once: true, chain: true,
+    id: 'aly_cough', title: '咳血的冬天', loc: 'alley', seal: 'rose', weight: 18, once: true,
     req: { flags: ['hubertPoisoned'] },
     text: '休伯特没立刻咽气，却在一旬内瘦得脱相，整夜呕黑血。城里来的放血庸医胡诌是「黑胆汁淤积」。暗巷口，维拉婆婆把玩着一只空陶瓶，浑浊的独眼闪着精光：「放血大夫是蠢猪，老娘不是。四枚封口银，不然我就告诉法警他喝了谁家的酒。」',
     choices: [
@@ -476,4 +478,4 @@ const BASE_NODES: StoryNode[] = [
   }
 ];
 
-export const STORY_NODES: StoryNode[] = [...BASE_NODES, ...M1_EXPANSION_NODES];
+export const STORY_NODES: StoryNode[] = [...BASE_NODES, ...M1_EXPANSION_NODES, ...STORY_NODES_V3, ...STORY_NODES_DESIRE];

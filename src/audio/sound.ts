@@ -8,8 +8,10 @@ import sfxDoor from '../assets/audio/door.mp3';
 import sfxKnife from '../assets/audio/knife.mp3';
 import sfxBell from '../assets/audio/bell.mp3';
 import bgmDark from '../assets/audio/bgm_dark.mp3';
+import bgmLuxury from '../assets/audio/bgm_luxury.mp3';
 
 export type SfxKind = 'open' | 'page' | 'seal' | 'coin' | 'door' | 'bad' | 'bell';
+export type BgmMood = 'dark' | 'luxury';
 
 const AUDIO_SRC: Record<SfxKind, { url: string; vol: number }> = {
   open: { url: sfxOpen, vol: 0.65 },
@@ -22,43 +24,57 @@ const AUDIO_SRC: Record<SfxKind, { url: string; vol: number }> = {
 };
 
 /**
- * 全平台音频管理器（v2.0）：
- * - 全部采用通用单声道 MP3（iOS Safari / Android WebView / 桌面浏览器 100% 原生解码）
- * - 7 个 Kenney CC0 中世纪实录音效 + 24 秒无缝循环 D-Dorian 暗黑大提琴/鲁特琴/微雨 BGM
- * - 支持 BGM 与交互音效独立开关
+ * 全平台双层氛围音频管理器（v3.0）：
+ * - 底层泥沼配乐（D-Dorian 寒雨大提琴）与上层奢靡配乐（G-Mixolydian 宫廷竖琴炉火）无缝切换
+ * - 全部通用单声道 MP3，iOS Safari / Android WebView / 桌面浏览器全兼容
  */
 class SoundManager {
   private bgmOn = true;
   private sfxOn = true;
+  private mood: BgmMood = 'dark';
   private howls: Partial<Record<SfxKind, Howl>> = {};
-  private bgmHowl: Howl | null = null;
+  private bgmMap: Partial<Record<BgmMood, Howl>> = {};
+
+  private getBgm(m: BgmMood): Howl {
+    if (!this.bgmMap[m]) {
+      this.bgmMap[m] = new Howl({
+        src: [m === 'luxury' ? bgmLuxury : bgmDark],
+        format: ['mp3'],
+        loop: true,
+        volume: m === 'luxury' ? 0.30 : 0.34,
+        preload: true
+      });
+    }
+    return this.bgmMap[m]!;
+  }
 
   configure(bgm: boolean, sfx: boolean): void {
     this.bgmOn = bgm;
     this.sfxOn = sfx;
     if (!bgm) this.stopBgm();
-    else if (this.bgmHowl && !this.bgmHowl.playing()) this.bgmHowl.play();
+    else this.startBgm(this.mood);
   }
 
-  startBgm(): void {
+  startBgm(mood?: BgmMood): void {
+    if (mood) this.mood = mood;
     if (!this.bgmOn) return;
-    if (!this.bgmHowl) {
-      this.bgmHowl = new Howl({
-        src: [bgmDark],
-        format: ['mp3'],
-        loop: true,
-        volume: 0.34,
-        preload: true
-      });
-    }
-    if (!this.bgmHowl.playing()) {
-      this.bgmHowl.play();
-    }
+    const other: BgmMood = this.mood === 'luxury' ? 'dark' : 'luxury';
+    const otherH = this.bgmMap[other];
+    if (otherH && otherH.playing()) otherH.pause();
+    const cur = this.getBgm(this.mood);
+    if (!cur.playing()) cur.play();
+  }
+
+  setMood(mood: BgmMood): void {
+    if (this.mood === mood) return;
+    this.mood = mood;
+    if (!this.bgmOn) return;
+    this.startBgm(mood);
   }
 
   stopBgm(): void {
-    if (this.bgmHowl && this.bgmHowl.playing()) {
-      this.bgmHowl.pause();
+    for (const h of Object.values(this.bgmMap)) {
+      if (h && h.playing()) h.pause();
     }
   }
 
