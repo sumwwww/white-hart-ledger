@@ -44,12 +44,12 @@ export const INK_THEATERS: InkTheaterMeta[] = [
     title: '壁炉与铁手套 · 猎手还是猎物',
     sub: '加斯科涅烈酒、十五枚足银与反客为主的权力博弈',
     scene: 'tavern', seal: 'hart', mood: 'luxury',
-    reqHint: '罗兰情谊 ≥ 35 或曾踏入黑崖庄园',
-    canLaunch: st => st.npc.roland.aff >= 35 || !!st.flags.manorPass
+    reqHint: '未与罗兰决裂，且情谊 ≥ 35 或曾踏入黑崖庄园',
+    canLaunch: st => !st.flags.rolandEnemy && (st.npc.roland.aff >= 35 || !!st.flags.manorPass)
   },
   {
     id: 'ink_slum_mercy',
-    title: '城外疫坑 · 雪夜冻尸与活人价码',
+    title: '城外疫坑 · 寒夜冻尸与活人价码',
     sub: '濒死母子、九枚银币的逃奴悬赏与人性底线拷问',
     scene: 'slum', seal: 'prism', mood: 'dark',
     reqHint: '随时可赴城外疫坑深夜触发',
@@ -68,7 +68,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
     title: '楼上烛影 · 镜中的休伯特',
     sub: '伊内丝端来铜镜，直问你是否已活成自己最恨的怪物',
     scene: 'tavern', seal: 'moon', mood: 'dark',
-    reqHint: '伊内丝未流放，且第 3 季后情谊 ≥ 48',
+    reqHint: '伊内丝仍在酒馆，且第 3 季后情谊 ≥ 48',
     canLaunch: st => !st.flags.inesGone && st.season >= 3 && st.npc.ines.aff >= 48
   },
   {
@@ -82,18 +82,18 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   {
     id: 'ink_velvet_price',
     title: '丝绒与喘息的价码',
-    sub: '黑崖暖阁三方权贵竞价：放纵吞金还是砸杯逃入暴雪',
+    sub: '黑崖暖阁三方权贵竞价：放纵吞金还是砸杯逃入寒夜',
     scene: 'manor', seal: 'rose', mood: 'luxury',
-    reqHint: '自持 ≤ 55 或已接触黑崖庄园/马丁暗契时触发',
-    canLaunch: st => st.poise <= 55 || st.tier >= 2 || !!st.flags.manorPass || !!st.flags.martinFavour
+    reqHint: '未与罗兰决裂，且自持 ≤ 55 或已踏入上层往来',
+    canLaunch: st => !st.flags.rolandEnemy && (st.poise <= 55 || st.tier >= 2 || !!st.flags.manorPass || !!st.flags.martinFavour)
   },
   {
     id: 'ink_lonely_price',
     title: '寒夜孤灯 · 坚守到底值不值得？',
     sub: '断柴、孤立与伊内丝的泪：守身自由的终极灵魂拷问',
     scene: 'tavern', seal: 'moon', mood: 'dark',
-    reqHint: '第 2 季后，自持 ≥ 68 或承受重压孤寒时触发',
-    canLaunch: st => st.season >= 2 && (st.poise >= 68 || st.traits.includes('unbroken_will') || st.traits.includes('scorned_prey'))
+    reqHint: '伊内丝仍在酒馆、第 2 季后，自持 ≥ 68 或承受孤寒重压',
+    canLaunch: st => !st.flags.inesGone && st.season >= 2 && (st.poise >= 68 || st.traits.includes('unbroken_will') || st.traits.includes('scorned_prey'))
   }
 ];
 
@@ -107,6 +107,7 @@ export interface InkParsedEffects {
   gain: string[];
   lose: string[];
   set: string[];
+  clear: string[];
   trait: string[];
   loseTrait: string[];
   debtDelta: number;
@@ -132,6 +133,7 @@ export function parseInkTags(tags: string[]): InkParsedEffects {
     gain: [],
     lose: [],
     set: [],
+    clear: [],
     trait: [],
     loseTrait: [],
     debtDelta: 0
@@ -171,6 +173,8 @@ export function parseInkTags(tags: string[]): InkParsedEffects {
       for (const l of val.split(',').map(s => s.trim()).filter(Boolean)) res.lose.push(l);
     } else if (key === 'set') {
       for (const f of val.split(',').map(s => s.trim()).filter(Boolean)) res.set.push(f);
+    } else if (key === 'clear') {
+      for (const f of val.split(',').map(s => s.trim()).filter(Boolean)) res.clear.push(f);
     } else if (key === 'trait') {
       for (const t of val.split(',').map(s => s.trim()).filter(Boolean)) res.trait.push(t);
     } else if (key === 'losetrait') {
@@ -194,7 +198,7 @@ export class InkSession {
     }
     this.story = cachedStory;
     const meta = INK_THEATERS.find(t => t.id === knotId);
-    // 注入当前账簿状态给 Ink 变量，使剧情台词与隐藏选项实时响应你的财力、心肠、衣冠与道具
+    // 注入当前账簿状态给 Ink 变量，使剧情台词与隐藏选项实时响应季节、财力、心肠、自持与道具
     const vars: Record<string, number> = {
       silver: st.silver,
       dignity: st.dignity,
@@ -206,6 +210,10 @@ export class InkSession {
       poise: st.poise,
       tier: st.tier,
       debt: st.debt,
+      season_mod: (st.season - 1) % 4,
+      ines_here: st.flags.inesGone ? 0 : 1,
+      had_intimacy: st.flags.hadIntimacy ? 1 : 0,
+      has_manor: st.flags.manorPass ? 1 : 0,
       has_poison: st.items.includes('bitter_draught') ? 1 : 0,
       has_deed: st.proofs.includes('forged_deed') || st.proofs.includes('clerk_testimony') ? 1 : 0,
       is_ruthless: st.heart <= 30 || st.traits.includes('cold_heart') ? 1 : 0,

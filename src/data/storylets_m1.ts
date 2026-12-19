@@ -55,7 +55,7 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
         ok: { fx: { silver: 6, dignity: -4 }, npc: { martin: { aff: 8 } }, set: ['gossipEdge'], text: '你躲开几双咸猪手，硬是把两个督察灌得吐了满地，白赚六枚先令酒钱还套出了一堆肮脏勾当。' },
         fail: { fx: { sanity: -10, dignity: -6, silver: 3 }, npc: { martin: { aff: 6 } }, text: '督察借酒撒疯扯裂了你的袖口，你忍着屈辱挣脱下楼，手心里只攥着三枚打赏铜银。' } },
       { label: '在他们酒壶里掺入少量泻药草根',
-        ok: { fx: { infamy: 3, sanity: 4 }, npc: { martin: { aff: -8, sus: 8 } }, text: '不到半个时辰，三个大人捂着肚子抢着冲向后院茅坑，体面扫地。你在柜台后笑出了声。' } },
+        ok: { fx: { infamy: 3, sanity: 4 }, npc: { martin: { aff: -8, sus: 8 } }, text: '不到半个时辰，三个大人捂着肚子抢着冲向后院污渠，体面扫地。你在柜台后笑出了声。' } },
       { label: '冷着脸把酒壶墩在桌上：白鹿只卖酒，不卖人',
         ok: { fx: { dignity: 5 }, npc: { martin: { aff: -10, sus: 8 } }, text: '屋里气氛瞬间僵冷。马丁骂了声「扫兴」，摔下两枚酒钱草草散场。' } }
     ]
@@ -198,19 +198,19 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
     ]
   },
 
-  /* ===== 新增 6 个 1362 真实中世纪乱象事件 ===== */
+  /* ===== 新增 6 个 1362 真实乱象与人心冷暖事件 ===== */
   {
-    id: 'mkt_sumptuary', title: '蓝丝绒与禁奢告密', loc: 'market', seal: 'scales', weight: 12, once: true,
+    id: 'tav_empty_benches', title: '冷清的长凳', loc: 'tavern', seal: 'moon', weight: 14, once: true,
     req: { season: [2, 9] },
-    text: '议会正酝酿严苛的《禁奢法》，严禁平民穿戴贵族蓝丝绒、毛皮与珍珠。庄头老婆红着眼嫉妒你身上亡母留下的暗蓝丝绒镶金边长裙和珍珠耳坠，当街拉着教区召唤吏尖叫：「一个欠债寡妇敢穿爵爷夫人的料子，准是拿脏钱买的，扒了她的皮！」',
+    text: '傍晚点起松脂火把，往日挤满长凳的老熟客却只来了零星三个。端木碗的补鞋匠低着头不敢看你，临走才压低嗓音透了底：「夫人，休伯特和税房都在放风，说谁常来白鹿喝酒，今冬收税就先拿谁开刀……大家都是糊口度日，实在担不起这份晦气。」炉火烧得旺，满厅却冷得像停尸房。',
     choices: [
-      { label: '掏出三枚先令塞给召唤吏息事宁人', cost: 3,
-        ok: { fx: { dignity: 2 }, text: '召唤吏掂量完银币，板起脸呵斥庄头老婆「眼拙误看粗毛呢」，转身扬长而去。' } },
-      { label: '冷笑当街反问：夫人，您女儿的嫁妆布匹交过市税吗？', check: { stat: 'dignity', dc: 55 },
-        ok: { fx: { dignity: 6, sanity: 3 }, text: '一句戳中痛处，庄头老婆气得浑身发抖却不敢接话，灰溜溜挤出人群。' },
-        fail: { fx: { dignity: -6, infamy: 4 }, text: '召唤吏偏帮庄头，当街扯断了你的黑蕾丝面纱引来满街哄笑。' } },
-      { label: '摘下珍珠耳坠当场折卖换现银',
-        ok: { fx: { silver: 5, dignity: -4, sanity: -3 }, text: '你把耳坠拍给珠宝商换回五枚银先令，嘴角挂着冷笑：体面当不了饭吃，银子才行。' } }
+      { label: '咬牙降价半便士并免费送热麦汤，硬把老熟客拉回门里', cost: 3,
+        ok: { fx: { dignity: 6, heart: 6, sanity: 4 }, set: ['seekWitness'], text: '热汤香气飘过半条街，几个挨冻的工匠终究推门坐回了长凳。钱箱薄了些，炉火旁好歹又有了人声。' } },
+      { label: '冷着脸熄掉半排松脂火把：怕沾晦气的，今后也别登白鹿的门',
+        ok: { fx: { poise: 8, sanity: -6, heart: -4, silver: -2 }, text: '你独自擦亮一整排空锡杯，听见门外风吹着白鹿木招牌吱呀作响。原来孤直的代价，不只是没钱，而是连一句闲话都没人敢陪你讲。' } },
+      { label: '换上体面衣裙亲自去集市拉拢过路行商与庄园管事填满雅间', check: { stat: 'dignity', dc: 55 },
+        ok: { fx: { silver: 6, dignity: 4 }, text: '既然乡邻胆小怕事，便赚过路客与体面人的足银。当晚两桌外乡毛纺商填满了厅堂。' },
+        fail: { fx: { dignity: -5, sanity: -4 }, text: '外乡商人听完街坊风言风语连连摆手，你的热脸贴了一鼻子冷灰。' } }
     ]
   },
   {

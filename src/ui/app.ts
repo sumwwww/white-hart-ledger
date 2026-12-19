@@ -194,7 +194,7 @@ export function mountApp(): void {
       { k: 'infamy', n: '恶名', v: st.infamy, cls: st.infamy >= 70 ? 'bad' : 'crimson' },
       { k: 'sanity', n: '理智', v: st.sanity, cls: st.sanity <= 30 ? 'bad' : '' }
     ];
-    const heartTag = st.heart <= 25 ? '铁石' : st.heart >= 70 ? '慈悲' : '灰度';
+    const heartTag = st.heart <= 25 ? '铁石' : st.heart >= 70 ? '慈悲' : '世故';
     const activeTraits = st.traits.map(t => TRAITS[t]).filter(Boolean);
     const activeBuffs = Object.keys(st.flags).filter(f => st.flags[f] && BUFF_LABELS[f]).map(f => BUFF_LABELS[f]);
     const earlyReady = E.canEarlyTrial(st);
@@ -231,7 +231,7 @@ export function mountApp(): void {
 
       <div class="soul-strip">
         <button class="soul-chip ${st.health <= 35 ? 'warn' : ''}" data-a="rule:health">体魄 <b>${st.health}</b></button>
-        <button class="soul-chip ${st.poise <= 30 ? 'warn' : st.poise >= 75 ? 'good' : ''}" data-a="rule:poise">自持 <b>${st.poise}</b>·${st.poise <= 30 ? '沉沦' : st.poise >= 75 ? '孤高' : '拉扯'}</button>
+        <button class="soul-chip ${st.poise <= 30 ? 'warn' : st.poise >= 75 ? 'good' : ''}" data-a="rule:poise">自持 <b>${st.poise}</b>·${st.poise <= 30 ? '沉沦' : st.poise >= 75 ? '孤高' : '动摇'}</button>
         <button class="soul-chip ${st.heart <= 25 ? 'dark' : st.heart >= 70 ? 'good' : ''}" data-a="rule:heart">心肠 <b>${st.heart}</b>·${heartTag}</button>
         <button class="soul-chip ${st.tier >= 2 ? 'gold' : st.tier === 0 ? 'warn' : ''}" data-a="openUpgrades">${esc(tierDef.name)}</button>
         ${st.debt > 0 ? `<button class="soul-chip warn" data-a="openBank">欠债 <b>${st.debt}</b></button>` : ''}

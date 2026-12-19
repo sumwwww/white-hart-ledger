@@ -130,7 +130,7 @@ const BASE_NODES: StoryNode[] = [
   {
     id: 'chu_empty_niche', title: '空着的圣龛', loc: 'church', seal: 'chalice', weight: 14, once: true,
     req: { not: ['thomasFallen'] },
-    text: '弥撒时，祭坛上那只纯银圣杯换成了一只掉漆的锡杯，全村农夫跪在地上磕头竟没一人敢抬头看。散场后你在圣器室堵住托马斯神父，他法衣袖口蹭着当铺特有的蓝封蜡和廉价脂粉味。他抢先压低声音：「瘟疫年教会亏空太大，银器送去修补了。」',
+    text: '弥撒时，祭坛上那只纯银圣杯换成了一只掉漆的锡杯，全村农夫伏在冰冷石阶上低头祈祷，竟没一人敢抬头看。散场后你在圣器室堵住托马斯神父，他法衣袖口蹭着当铺特有的蓝封蜡和廉价脂粉味。他抢先压低声音：「瘟疫年教会亏空太大，银器送去修补了。」',
     choices: [
       { label: '递上一枚银先令，装傻充楞替他圆场', cost: 1,
         ok: { fx: { dignity: 4 }, npc: { thomas: { aff: 7 } }, text: '他迅速把银币攥进掌心，手心全是冷汗。「天主保佑你，玛格丽特。」' } },
@@ -314,7 +314,7 @@ const BASE_NODES: StoryNode[] = [
       { label: '答应合伙卖黑药，每季坐收分成',
         ok: { fx: { infamy: 4 }, npc: { vera: { aff: 12 } }, set: ['veraPartner'], text: '她递来一筐蜡封黑陶瓶：「有钱老爷找刺激，穷鬼买安眠，卖出去全是足银，别问死活。」' } },
       { label: '替颤抖的姑娘付清药钱，换走她的亲笔药方', cost: 2, req: { slot: true, noProof: 'niece_secret' },
-        ok: { gain: ['proof:niece_secret'], text: '姑娘哭得几乎昏死，拼命给你磕头。你扶起她，顺手把那张写着司铎屋号的药方折进了袖袋。' } },
+        ok: { gain: ['proof:niece_secret'], text: '姑娘哭得几乎昏死，攥着你的裙摆伏地哭求。你扶起她，顺手把那张写着司铎屋号的药方折进了袖袋。' } },
       { label: '捂住口鼻扭头快走',
         ok: { npc: { vera: { sus: 7 } }, text: '维拉在血雾后咯咯怪笑：「装什么干净！这河谷的女人，迟早都得进老娘这扇后门。」' } }
     ]
@@ -459,7 +459,7 @@ const BASE_NODES: StoryNode[] = [
     req: { max: { sanity: 25 } },
     text: '深夜，后院枯井底下传来亡夫嘶哑的数钱声：「四十八、四十九……」然后是一声湿漉漉的咳血，再从头数起。你抓着伊内丝的肩膀问她听见没有，她惊恐地盯着你发青的眼圈摇头。',
     choices: [
-      { label: '连夜找维拉抓一剂猛安神药', cost: 3, veraPrice: true, req: { not: ['veraGone'] }, ok: { fx: { sanity: 16 }, text: '浓重的罂粟苦汁灌下喉咙，耳边的鬼声终于被死沉的麻木压了下去。' } },
+      { label: '连夜找维拉买一剂猛安神药', cost: 3, veraPrice: true, req: { not: ['veraGone'] }, ok: { fx: { sanity: 16 }, text: '浓重的罂粟苦汁灌下喉咙，耳边的鬼声终于被死沉的麻木压了下去。' } },
       { label: '跑去教堂在冰冷石板上跪到天明', ok: { fx: { sanity: 8, dignity: 1 }, text: '膝盖冻得失去知觉，祷词全忘了，好歹没再听见那声音。' } },
       { label: '提着松脂火把亲自下井看个究竟', check: { stat: 'sanity', dc: 30 }, riskHint: '高风险：失手理智大跌且遭街坊议论发疯',
         ok: { fx: { silver: 6, sanity: 6 }, text: '潮湿砖缝里竟真塞着一只发霉皮袋——六枚亡夫生前藏的私房先令！你在井底失声狂笑。' },

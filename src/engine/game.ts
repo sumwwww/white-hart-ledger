@@ -299,6 +299,7 @@ function getVal(st: GameState, key: string): number {
 export function testCond(st: GameState, cond?: Cond): boolean {
   if (!cond) return true;
   if (cond.season && (st.season < cond.season[0] || st.season > cond.season[1])) return false;
+  if (cond.seasonMod && !cond.seasonMod.includes(st.season % 4)) return false;
   if (cond.min) {
     for (const [k, v] of Object.entries(cond.min)) if (getVal(st, k) < v) return false;
   }
@@ -447,6 +448,7 @@ export function applyInkEffects(st: GameState, eff: InkParsedEffects, title: str
     gain: eff.gain,
     lose: eff.lose,
     set: eff.set,
+    clear: eff.clear,
     trait: eff.trait,
     loseTrait: eff.loseTrait,
     debt: eff.debtDelta || undefined,
@@ -541,7 +543,7 @@ export function runVenture(st: GameState, id: VentureDef['id']) {
   } else if (id === 'usury_lend') {
     st.flags.loanOut = true;
     fx = { heart: -10, infamy: 5, dignity: -2 };
-    text = '你把五枚银先令放给交不起租的村邻，让他按指印承诺下季连本带利还回九枚。他磕头道谢时，眼底满是绝望的恨意。';
+    text = '你把五枚银先令放给交不起租的村邻，让他按指印承诺下季连本带利还回九枚。他屈膝画着十字道谢，抬眼时眸底却满是绝望的恨意。';
     addChronicle(st, '私放印子钱', '你趁乱向走投无路的邻居放了八成季息的印子钱。', 'dark');
   } else if (id === 'dice_den') {
     const winRate = clamp(46 + (st.infamy >= 45 ? 12 : 0) + (st.traits.includes('iron_nerve') ? 8 : 0), 25, 78);
@@ -675,7 +677,7 @@ export function resolveFinalEnding(st: GameState): string {
     if (st.tier >= 3 && (st.traits.includes('velvet_bait') || st.flags.manorPass)) return 'win_velvet';
     if (st.poise <= 28 && (st.heart <= 42 || st.traits.includes('crimson_allure'))) return 'win_siren';
     if (st.heart <= 25 && (st.traits.includes('cold_heart') || st.traits.includes('blood_ledger'))) return 'win_tyrant';
-    if (st.dignity >= 65 && st.infamy <= 30 && st.heart >= 50 && st.poise < 88) return 'win_clean';
+    if (st.dignity >= 62 && st.infamy <= 38 && st.heart >= 52 && (!st.traits.includes('unbroken_will') || st.poise < 92)) return 'win_clean';
     if (st.poise >= 80 && st.traits.includes('unbroken_will')) return 'win_unbroken';
     if (st.flags.inesPact) return 'win_ines';
     if (st.flags.thomasPact) return 'win_thomas';
@@ -1115,7 +1117,7 @@ export function getTrialView(st: GameState): { title: string; seal: SealKey; tex
     if (st.flags.hubertExposed) {
       opts.push({ id: 'end:win_exposed', label: '命法警将休伯特押上颈手枷：《颈手枷上的休伯特》', hint: '结局：大仇得报，逐出河谷' });
     }
-    const defWin = st.dignity >= 65 && st.infamy <= 30 && st.heart >= 55 ? 'win_clean' : st.infamy >= 55 || st.heart <= 35 ? 'win_dark' : 'win_plain';
+    const defWin = st.dignity >= 62 && st.infamy <= 38 && st.heart >= 52 ? 'win_clean' : st.infamy >= 55 || st.heart <= 35 ? 'win_dark' : 'win_plain';
     opts.push({ id: `end:${defWin}`, label: '独自收起传票与钥匙，今夜照常点灯开张', hint: `结局：${ENDINGS[defWin].title}` });
   } else {
     const hasLegal = st.flags.hubertExposed || st.flags.hubertDoubted || st.flags.thomasWitness || st.flags.grainWitness || st.flags.seekWitness;

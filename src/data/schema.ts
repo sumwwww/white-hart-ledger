@@ -49,6 +49,7 @@ export const NpcDeltaSchema = v.partial(
 export const CondSchema = v.partial(
   v.object({
     season: v.tuple([v.number(), v.number()]),
+    seasonMod: v.array(v.number()),
     min: v.record(v.string(), v.number()),
     max: v.record(v.string(), v.number()),
     flags: v.array(v.string()),
