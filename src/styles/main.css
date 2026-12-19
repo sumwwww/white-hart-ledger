@@ -75,7 +75,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px}
 .btn-sub{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #786544;background:#141e28dd;font:13px var(--serif);letter-spacing:.08em;color:#eadcc2}
 
 /* ---------- 2. 账房与双层地图 ---------- */
-.pressure-btn{width:100%;min-height:22px;display:flex;align-items:center;gap:7px;flex-shrink:0;text-align:left}
+.pressure-btn{width:100%;min-height:44px;margin-block:-11px;padding-block:11px;display:flex;align-items:center;gap:7px;flex-shrink:0;text-align:left;background:transparent}
 .pressure-btn .lbl{font:10.5px var(--sans);color:#cfc4ae;white-space:nowrap}
 .pressure-btn .lbl.gold{color:var(--gold2)}
 .bar{flex:1;height:5px;background:#2d3740;overflow:hidden}
