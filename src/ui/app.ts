@@ -1,12 +1,12 @@
 import type { LocKey, SealKey } from '../data/schema';
-import { CFG, ENDINGS, ITEMS, LOCS, NPCS, ORIGINS, PROOFS, SEALS, SEASONS, VERSION } from '../data/world';
+import { BUFF_LABELS, CFG, ENDINGS, ITEMS, LOCS, NPCS, ORIGINS, PROOFS, SEALS, SEASONS, STATS, UPGRADES, VERSION } from '../data/world';
 import { STORY_NODES } from '../data/storylets';
 import * as E from '../engine/game';
 import { imgSrc, renderLogo, renderPortrait, renderScene, renderSeal } from '../art/renderers';
 import { sound } from '../audio/sound';
 
-type Screen = 'title' | 'home' | 'event' | 'parish' | 'ledger' | 'settle';
-type Modal = null | 'origin' | 'settings' | 'codex' | 'confirmSettle' | 'outcome';
+type Screen = 'title' | 'home' | 'event' | 'trial' | 'parish' | 'ledger' | 'settle';
+type Modal = null | 'origin' | 'settings' | 'codex' | 'confirmSettle' | 'outcome' | 'statRule' | 'upgrades';
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
@@ -16,18 +16,21 @@ export function mountApp(): void {
   const bar = document.getElementById('devbar');
 
   let st: E.GameState = E.fresh();
+  let meta: E.MetaProfile = E.loadMeta();
   const prefs: E.Prefs = E.loadPrefs();
-  sound.setEnabled(prefs.sound);
+  sound.configure(prefs.bgm, prefs.sfx);
 
   let screen: Screen = 'title';
   let modal: Modal = null;
+  let statRuleKey = 'silver';
   let npcIdx = 0;
   let ledgerTab = 0;
   let slotIdx = 0;
-  let codexTab = 0;
+  let codexTab = 0; // 0=人物 1=徽印 2=秘闻 3=结局
   let originIdx = 1;
   let resetArmed = false;
   let smallMode = false;
+  let statFlash: Record<string, 'flash-up' | 'flash-down'> = {};
   let lastOutcome: {
     title: string;
     seal: SealKey;
@@ -49,13 +52,33 @@ export function mountApp(): void {
     toastTimer = window.setTimeout(() => d.remove(), 2500);
   };
 
+  const snapStats = () => ({
+    silver: st.silver,
+    dignity: st.dignity,
+    infamy: st.infamy,
+    sanity: st.sanity,
+    pressure: st.pressure
+  });
+
+  const computeFlash = (before: ReturnType<typeof snapStats>) => {
+    const f: Record<string, 'flash-up' | 'flash-down'> = {};
+    if (st.silver !== before.silver) f.silver = st.silver > before.silver ? 'flash-up' : 'flash-down';
+    if (st.dignity !== before.dignity) f.dignity = st.dignity > before.dignity ? 'flash-up' : 'flash-down';
+    if (st.infamy !== before.infamy) f.infamy = st.infamy < before.infamy ? 'flash-up' : 'flash-down';
+    if (st.sanity !== before.sanity) f.sanity = st.sanity > before.sanity ? 'flash-up' : 'flash-down';
+    statFlash = f;
+  };
+
   const persist = () => {
+    meta = E.syncMetaFromRun(st);
     if (screen !== 'title') E.saveGame(st);
   };
 
   function viewTitle(): string {
     const saved = E.loadGame();
     const saveSub = saved ? `${E.dateText(saved)} · 银先令 ${saved.silver}` : '尚无已封存的账簿';
+    const endCount = Object.keys(meta.endings).length;
+    const totalEnds = Object.keys(ENDINGS).length;
     return `<section class="scr scr-title">
       <div class="title-bg">
         <img class="hero-img" src="${imgSrc('hero_widow')}" alt="年轻寡妇玛格丽特"/>
@@ -63,7 +86,7 @@ export function mountApp(): void {
       </div>
       <div class="title-top">
         <span class="meta">圣裘德河谷 · 一三六二</span>
-        <span class="meta">A.D. 1362 · ST. JUDE</span>
+        <span class="meta">${endCount ? `结局 ${endCount}/${totalEnds}` : 'A.D. 1362 · ST. JUDE'}</span>
       </div>
       <div class="title-brand">${renderLogo(smallMode)}</div>
       <div class="title-menu">
@@ -90,11 +113,16 @@ export function mountApp(): void {
     const locKeys: LocKey[] = ['tavern', 'church', 'market', 'alley'];
     const seasonMood = ['春雨初歇', '薄暮起雾', '河风渐冷', '雪覆河岸'][st.season % 4];
     const stats = [
-      { n: '银先令', v: st.silver, cls: st.silver < 0 ? 'bad' : 'gold' },
-      { n: '体面', v: st.dignity, cls: st.dignity <= 20 ? 'bad' : '' },
-      { n: '恶名', v: st.infamy, cls: st.infamy >= 70 ? 'bad' : 'crimson' },
-      { n: '理智', v: st.sanity, cls: st.sanity <= 30 ? 'bad' : '' }
+      { k: 'silver', n: '银先令', v: st.silver, cls: st.silver < 0 ? 'bad' : 'gold' },
+      { k: 'dignity', n: '体面', v: st.dignity, cls: st.dignity <= 25 ? 'bad' : '' },
+      { k: 'infamy', n: '恶名', v: st.infamy, cls: st.infamy >= 70 ? 'bad' : 'crimson' },
+      { k: 'sanity', n: '理智', v: st.sanity, cls: st.sanity <= 30 ? 'bad' : '' }
     ];
+    const activeBuffs = Object.keys(st.flags)
+      .filter(f => st.flags[f] && BUFF_LABELS[f])
+      .map(f => BUFF_LABELS[f]);
+    const earlyReady = E.canEarlyTrial(st);
+
     return `<section class="scr scr-home">
       <header class="hdr">
         <div>
@@ -102,30 +130,44 @@ export function mountApp(): void {
           <h2>${E.dateText(st)}</h2>
         </div>
         <div class="hdr-r">
-          <span class="pill ${rem <= 2 ? 'warn' : ''}">距终审 ${rem} 季</span>
+          <button class="pill btn-pill ${earlyReady ? 'warn' : ''}" data-a="openUpgrades" title="经营升级与提前终审">${earlyReady ? '可提前终审' : '经营'}</button>
+          <span class="pill ${rem <= 2 ? 'warn' : ''}">剩 ${rem} 季</span>
           <button class="icon-btn" data-a="goTitle" aria-label="返回主界面" title="主界面">☰</button>
         </div>
       </header>
-      <div class="pressure-row">
+
+      <button class="pressure-btn" data-a="rule:pressure" title="点击查看压迫度规则">
         <span class="lbl">小叔子压迫度 ${st.pressure}%</span>
         <div class="bar"><i style="width:${st.pressure}%"></i></div>
-        <span class="lbl gold">终审目标 ${tgt} 银先令</span>
-      </div>
+        <span class="lbl gold">目标 ${tgt} 银先令</span>
+      </button>
+
       <div class="stat-grid">
-        ${stats.map(s => `<div class="stat-cell"><span>${s.n}</span><b class="${s.cls}">${s.v}</b></div>`).join('')}
+        ${stats.map(s => `<button class="stat-cell" data-a="rule:${s.k}" title="点击查看${s.n}规则">
+          <span>${s.n}</span><b class="${s.cls} ${statFlash[s.k] ?? ''}">${s.v}</b>
+        </button>`).join('')}
       </div>
+
+      ${activeBuffs.length ? `<div class="buff-strip">${activeBuffs.map(b => `<span class="buff-tag ${b.tone}">${esc(b.label)}</span>`).join('')}</div>` : ''}
+
       <div class="scene-frame">
         <div class="stamp-box">${renderScene('tavern', st.season)}</div>
         <span class="scene-cap">白鹿酒馆 · ${seasonMood}</span>
         ${st.sanity <= CFG.check.dazedAt ? '<span class="scene-warn">理智恍惚 · 检定胜算 −15%</span>' : ''}
       </div>
+
       <div class="log-strip">
         ${st.logs.slice(-2).map(l => `<div>· ${esc(l)}</div>`).join('')}
       </div>
-      <div class="ap-row">
-        <div class="ap-left">${candles}<span>本季余 ${st.ap} 盏烛火</span></div>
-        <button class="btn-quiet" data-a="rest" ${st.ap <= 0 || st.ending ? 'disabled' : ''}>熄灯歇息 · 理智 +10</button>
-      </div>
+
+      ${st.ap <= 0 && !st.ending
+        ? `<button class="btn-settle-cta" data-a="go:settle">${renderSeal('prism', 24)}<span>本季烛火已尽 · 前往季节结算 →</span></button>`
+        : `<div class="ap-row">
+            <div class="ap-left">${candles}<span>本季余 ${st.ap} 盏烛火</span></div>
+            <button class="btn-quiet" data-a="rest" ${st.ap <= 0 || st.ending ? 'disabled' : ''}>熄灯歇息 · 理智 +10</button>
+          </div>`
+      }
+
       <div class="loc-grid">
         ${locKeys.map(k => {
           const L = LOCS[k];
@@ -156,11 +198,11 @@ export function mountApp(): void {
         <div class="hdr-l">
           ${renderSeal(node.seal ?? loc.seal, 34)}
           <div>
-            <div class="meta">${ae.crisis ? 'URGENT · 换季急报（不耗烛火）' : `${loc.name} · ${loc.cat}`}</div>
+            <div class="meta">${ae.crisis ? 'URGENT · 换季急报（不耗烛火）' : ae.beat ? 'CONTINUATION · 后续交锋' : `${loc.name} · ${loc.cat}`}</div>
             <h2>${esc(node.title)}</h2>
           </div>
         </div>
-        ${ae.crisis ? '' : '<button class="btn-quiet sm" data-a="leaveEvent">暂退</button>'}
+        ${ae.crisis || ae.beat ? '' : '<button class="btn-quiet" data-a="leaveEvent">暂退</button>'}
       </header>
       <div class="ev-art"><div class="stamp-box">${renderScene(loc.art, st.season)}</div></div>
       <article class="paper-card ev-body"><p>${esc(node.text)}</p></article>
@@ -168,18 +210,53 @@ export function mountApp(): void {
         ${node.choices.map((ch, i) => {
           const cs = E.choiceState(st, ch);
           const hints: string[] = [];
-          if (ch.cost) hints.push(`消耗 ${ch.cost} 银先令`);
+          if (cs.cost) hints.push(`消耗 ${cs.cost} 银先令${ch.veraPrice && st.flags.veraDiscount ? '（半价）' : ''}`);
           if (ch.check) hints.push(E.checkLabel(st, ch.check));
           if (!cs.ok) hints.push(cs.reason);
-          else {
+          else if (prefs.exactHints) {
             const fxPreview = E.fmtFx(ch.ok.fx);
             if (!ch.check && fxPreview) hints.push(fxPreview);
+            else if (ch.riskHint) hints.push(ch.riskHint);
+          } else if (ch.riskHint) {
+            hints.push(ch.riskHint);
           }
           return `<button class="choice-btn ${i === 0 ? 'cream' : ''}" data-a="choose:${i}" ${cs.ok ? '' : 'disabled'}>
             <span class="ch-title">${esc(ch.label)}</span>
-            <small class="ch-hint">${esc(hints.join(' · ') || '做出抉择')}</small>
+            <small class="ch-hint">${esc(hints.join(' · ') || '落子无悔')}</small>
           </button>`;
         }).join('')}
+      </div>
+    </section>`;
+  }
+
+  function viewTrial(): string {
+    if (!st.trial) {
+      screen = st.ending ? 'settle' : 'home';
+      return screen === 'settle' ? viewSettle() : viewHome();
+    }
+    const tv = E.getTrialView(st);
+    const tgt = E.effectiveTarget(st);
+    return `<section class="scr scr-event">
+      <header class="hdr">
+        <div class="hdr-l">
+          ${renderSeal(tv.seal, 34)}
+          <div>
+            <div class="meta">THE FINAL RECKONING · 第 ${st.trial.round} / 3 幕</div>
+            <h2>${esc(tv.title)}</h2>
+          </div>
+        </div>
+        <span class="pill ${st.silver >= tgt ? '' : 'warn'}">${st.silver} / ${tgt} 银先令</span>
+      </header>
+      <div class="ev-art"><div class="stamp-box">${renderScene('church', st.season)}</div></div>
+      <article class="paper-card ev-body">
+        <p>${esc(tv.text)}</p>
+        ${st.trial.notes.length ? `<div class="trial-notes">${st.trial.notes.map(n => `<div>• ${esc(n)}</div>`).join('')}</div>` : ''}
+      </article>
+      <div class="choice-list">
+        ${tv.options.map((op, i) => `<button class="choice-btn ${i === 0 ? 'cream' : ''}" data-a="trial:${op.id}">
+          <span class="ch-title">${esc(op.label)}</span>
+          <small class="ch-hint">${esc(op.hint)}</small>
+        </button>`).join('')}
       </div>
     </section>`;
   }
@@ -187,9 +264,22 @@ export function mountApp(): void {
   function viewParish(): string {
     const p = NPCS[npcIdx];
     const ns = st.npc[p.id];
+    const stt = E.npcStatus(st, p.id);
     const pf = PROOFS[p.proof];
     const hasProof = st.proofs.includes(p.proof);
     const schemeRate = Math.max(15, Math.min(95, CFG.scheme.base - Math.round(ns.sus * 0.5) + (st.flags.gossipEdge ? 15 : 0)));
+
+    let favorCost = p.favor.cost ?? 0;
+    if (p.id === 'vera' && st.flags.veraDiscount) favorCost = 1;
+    const favorDisabled =
+      stt.gone ||
+      st.ap <= 0 ||
+      !!st.ending ||
+      (favorCost > 0 && st.silver < favorCost) ||
+      (p.favor.minAff != null && ns.aff < p.favor.minAff) ||
+      (p.id === 'martin' && !!st.flags.taxBribed) ||
+      (p.id === 'vera' && st.items.includes('calm_vial'));
+
     return `<section class="scr scr-paper scr-parish">
       <header class="hdr paper-hdr">
         <div>
@@ -199,13 +289,19 @@ export function mountApp(): void {
         <span class="pill dark">余 ${st.ap} 盏烛火</span>
       </header>
       <div class="npc-tabs" id="npcTabs">
-        ${NPCS.map((x, i) => `<button class="tab-btn ${i === npcIdx ? 'on' : ''}" data-a="npc:${i}">${x.name} · 情谊 ${st.npc[x.id].aff}</button>`).join('')}
+        ${NPCS.map((x, i) => {
+          const xs = E.npcStatus(st, x.id);
+          return `<button class="tab-btn ${i === npcIdx ? 'on' : ''} ${xs.gone ? 'gone' : ''}" data-a="npc:${i}">${x.name}${xs.gone ? ` · ${xs.badge}` : ` · 情谊 ${st.npc[x.id].aff}`}</button>`;
+        }).join('')}
       </div>
       <div class="npc-card paper-card">
-        <div class="npc-portrait">${renderPortrait(p)}</div>
+        <div class="npc-portrait ${stt.gone ? 'gone' : ''}">
+          ${renderPortrait(p)}
+          ${stt.gone ? `<span class="npc-gone-tag">${esc(stt.badge)}</span>` : ''}
+        </div>
         <div class="npc-info">
           <div class="npc-title-row"><h3>${p.name}</h3>${renderSeal(p.seal, 28)}</div>
-          <div class="npc-role">${p.role}</div>
+          <div class="npc-role">${p.role}${stt.gone ? `（${stt.badge}）` : ''}</div>
           <p class="npc-quote">${esc(E.npcLine(st, p.id))}</p>
         </div>
       </div>
@@ -221,17 +317,17 @@ export function mountApp(): void {
         </div>
       </div>
       <div class="choice-list">
-        <button class="choice-btn dark" data-a="talk:gift" ${st.ap <= 0 || st.silver < CFG.gift.cost || st.ending ? 'disabled' : ''}>
+        <button class="choice-btn dark" data-a="talk:gift" ${stt.gone || st.ap <= 0 || st.silver < CFG.gift.cost || st.ending ? 'disabled' : ''}>
           <span class="ch-title">赠酒缓和</span>
-          <small class="ch-hint">消耗 ${CFG.gift.cost} 银先令 · 情谊 +${CFG.gift.aff} · 戒心 −${Math.abs(CFG.gift.sus)}</small>
+          <small class="ch-hint">${stt.gone ? '此人已退场，无法往来' : `消耗 ${CFG.gift.cost} 银先令 · 情谊 +${CFG.gift.aff} · 戒心 −${Math.abs(CFG.gift.sus)}`}</small>
         </button>
-        <button class="choice-btn dark" data-a="talk:gossip" ${st.ap <= 0 || st.ending ? 'disabled' : ''}>
-          <span class="ch-title">散播流言</span>
-          <small class="ch-hint">恶名 +${CFG.gossip.infamy} · 情谊 −${Math.abs(CFG.gossip.aff)} · 戒心 +${CFG.gossip.sus}${p.id === 'hubert' ? ' · 压迫度 −6%' : ''}</small>
+        <button class="choice-btn dark" data-a="talk:favor" ${favorDisabled ? 'disabled' : ''}>
+          <span class="ch-title">专属交易：${esc(p.favor.name)}</span>
+          <small class="ch-hint">${stt.gone ? '此人已退场，无法往来' : esc(p.favor.hint)}</small>
         </button>
-        <button class="choice-btn dark" data-a="talk:scheme" ${st.ap <= 0 || ns.dug || st.silver < CFG.scheme.cost || st.proofs.length >= st.maxSlots || st.ending ? 'disabled' : ''}>
+        <button class="choice-btn dark" data-a="talk:scheme" ${stt.gone || st.ap <= 0 || ns.dug || st.silver < CFG.scheme.cost || st.proofs.length >= st.maxSlots || st.ending ? 'disabled' : ''}>
           <span class="ch-title">暗中设局</span>
-          <small class="ch-hint">${ns.dug ? '此人隐情已查明' : `消耗 ${CFG.scheme.cost} 银先令 · 胜算 ${schemeRate}% · 留取把柄`}</small>
+          <small class="ch-hint">${stt.gone ? '此人已退场' : ns.dug ? '此人隐情已查明' : `消耗 ${CFG.scheme.cost} 银先令 · 胜算 ${schemeRate}% · 留取把柄`}</small>
         </button>
       </div>
     </section>`;
@@ -268,7 +364,7 @@ export function mountApp(): void {
       <div class="detail-box paper-card">
         <div class="detail-hdr"><h3>${esc(pf ? pf.name : it ? it.name : '此格为空')}</h3>${renderSeal(isItems ? 'prism' : 'rose', 28)}</div>
         <p>${esc(pf ? pf.desc : it ? it.desc : '尚未收存任何把柄或旧物。')}</p>
-        ${pf ? `<div class="detail-risk">持有把柄每季令目标戒心 +${CFG.heldSusGain}；戒心达 ${CFG.stealAt} 将遭反噬失窃。</div>` : ''}
+        ${pf ? `<div class="detail-risk">持有把柄每季令目标戒心 +${CFG.heldSusGain}；戒心达 ${CFG.stealAt} 将遭反噬失窃（终审前留作铁证亦有奇效）。</div>` : ''}
       </div>
       <div class="ledger-actions">
         ${isItems
@@ -301,7 +397,7 @@ export function mountApp(): void {
       </header>
       <p class="settle-note">
         ${rem === 1
-          ? `本季收束后即出席教区终审：当前银先令 ${st.silver}，终审目标 ${tgt} 银先令。`
+          ? `本季收束后即出席教区终审三幕对峙：当前银先令 ${st.silver}，终审目标 ${tgt} 银先令。`
           : `换季将按动态账单结清银先令，并令理智自然消耗、小叔子压迫度递增。`}
       </p>
       <div class="paper-card bill">
@@ -318,7 +414,7 @@ export function mountApp(): void {
       <div class="chron-list">${st.logs.map(l => `<div>· ${esc(l)}</div>`).join('')}</div>
       <button class="btn-main primary" data-a="advance">
         ${renderSeal(rem === 1 ? 'scales' : 'prism', 28)}
-        <span class="btn-txt"><b>${rem === 1 ? '出席教区终审' : `踏入下一季（${SEASONS[(st.season + 1) % 4]}季）`}</b></span>
+        <span class="btn-txt"><b>${rem === 1 ? '步入教堂前廊 · 出席教区终审' : `踏入下一季（${SEASONS[(st.season + 1) % 4]}季）`}</b></span>
       </button>
     </section>`;
   }
@@ -327,9 +423,11 @@ export function mountApp(): void {
     const end = ENDINGS[st.ending ?? 'lose'] ?? ENDINGS.lose;
     const tgt = E.effectiveTarget(st);
     const badge = end.kind === 'win' ? '终审胜出' : end.kind === 'bitter' ? '代价之局' : end.kind === 'crash' ? '中途崩盘' : '终审失守';
+    const unlockedEnds = Object.keys(meta.endings).length;
+    const totalEnds = Object.keys(ENDINGS).length;
     return `<section class="scr scr-ending">
       <div class="end-seal">${renderSeal(end.seal, 76)}</div>
-      <div class="meta">${badge} · ${E.dateText(st)}</div>
+      <div class="meta">${badge} · ${E.dateText(st)} · 结局收录 ${unlockedEnds}/${totalEnds}</div>
       <h2>${esc(end.title)}</h2>
       <article class="paper-card end-card"><p>${esc(end.text)}</p></article>
       <div class="end-stats">
@@ -340,7 +438,7 @@ export function mountApp(): void {
       </div>
       <button class="btn-main primary" data-a="restartFromEnd">
         ${renderSeal('hart', 28)}
-        <span class="btn-txt"><b>另启一册</b><small>返回主界面重开新局</small></span>
+        <span class="btn-txt"><b>另启一册</b><small>永久保留图鉴与结局收录，重开新局</small></span>
       </button>
     </section>`;
   }
@@ -384,6 +482,48 @@ export function mountApp(): void {
         </div>
       </div>`;
     }
+
+    if (modal === 'upgrades') {
+      const early = E.canEarlyTrial(st);
+      const tgt = E.effectiveTarget(st);
+      return `<div class="modal-bg" role="dialog" aria-modal="true" aria-label="酒馆经营与提前终审">
+        <div class="modal-box">
+          <div class="modal-hdr">
+            <div><div class="meta">TAVERN INVESTMENT · 当前银先令 ${st.silver}</div><h3>白鹿酒馆经营</h3></div>
+            <button class="icon-btn" data-a="closeModal" aria-label="关闭">✕</button>
+          </div>
+          ${UPGRADES.map(u => {
+            const owned = !!st.flags[u.flag];
+            return `<div class="upg-item ${owned ? 'done' : ''}">
+              <div class="upg-top"><b>${esc(u.name)}</b><span class="pill">${owned ? '已置办' : `${u.cost} 银先令`}</span></div>
+              <p>${esc(u.desc)}</p>
+              <small>${esc(u.effectText)}</small>
+              ${owned ? '' : `<button class="btn-quiet" data-a="buyUpg:${u.id}" ${st.silver < u.cost ? 'disabled' : ''}>投入 ${u.cost} 银先令置办</button>`}
+            </div>`;
+          }).join('')}
+          <div class="upg-item">
+            <div class="upg-top"><b>提前发起教区终审</b><span class="pill ${early ? '' : 'warn'}">${early ? '条件已齐' : '未满足'}</span></div>
+            <p>凑齐 ${tgt} 银先令且休伯特伪契败露或已倒台时，无需枯等至第十季，可直接要求教区提前开庭清账。</p>
+            <button class="btn-main primary sm" data-a="earlyTrial" ${early ? '' : 'disabled'}>立即赴圣裘德教堂终审</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    if (modal === 'statRule') {
+      const info = STATS[statRuleKey] ?? STATS.silver;
+      return `<div class="modal-bg" role="dialog" aria-modal="true" aria-label="数值规则">
+        <div class="modal-box">
+          <div class="modal-hdr">
+            <div><div class="meta">LEDGER RULES · 账簿法则</div><h3>${esc(info.name)}</h3></div>
+            <button class="icon-btn" data-a="closeModal" aria-label="关闭">✕</button>
+          </div>
+          <p class="orig-pitch">${esc(info.rule)}</p>
+          <button class="btn-main primary sm" data-a="closeModal">知晓</button>
+        </div>
+      </div>`;
+    }
+
     if (modal === 'settings') {
       return `<div class="modal-bg" role="dialog" aria-modal="true" aria-label="游戏设置">
         <div class="modal-box">
@@ -399,12 +539,20 @@ export function mountApp(): void {
             </div>
           </div>
           <div class="set-row">
-            <span>动态转场</span>
-            <button class="toggle-btn ${prefs.motion ? 'on' : ''}" data-a="pref:motion">${prefs.motion ? '已开启' : '已关闭'}</button>
+            <span>中世纪暗黑配乐</span>
+            <button class="toggle-btn ${prefs.bgm ? 'on' : ''}" data-a="pref:bgm">${prefs.bgm ? '已开启' : '已关闭'}</button>
           </div>
           <div class="set-row">
-            <span>雨夜氛围音与音效</span>
-            <button class="toggle-btn ${prefs.sound ? 'on' : ''}" data-a="pref:sound">${prefs.sound ? '已开启' : '已关闭'}</button>
+            <span>实录交互音效</span>
+            <button class="toggle-btn ${prefs.sfx ? 'on' : ''}" data-a="pref:sfx">${prefs.sfx ? '已开启' : '已关闭'}</button>
+          </div>
+          <div class="set-row">
+            <span>精确数值剧透提示</span>
+            <button class="toggle-btn ${prefs.exactHints ? 'on' : ''}" data-a="pref:exactHints">${prefs.exactHints ? '精确数字' : '沉浸风险'}</button>
+          </div>
+          <div class="set-row">
+            <span>动态转场</span>
+            <button class="toggle-btn ${prefs.motion ? 'on' : ''}" data-a="pref:motion">${prefs.motion ? '已开启' : '已关闭'}</button>
           </div>
           <div class="set-row">
             <span>存档备份与恢复</span>
@@ -413,37 +561,50 @@ export function mountApp(): void {
               <button data-a="importSave">导入存档码</button>
             </div>
           </div>
-          <textarea class="save-io" id="saveIoBox" placeholder="导出或粘贴 JSON 存档码（防止清理浏览器丢档）"></textarea>
+          <textarea class="save-io" id="saveIoBox" placeholder="导出或粘贴 JSON 存档码（跨设备续玩/防丢档）"></textarea>
           <div class="set-row danger-row">
-            <span>本地存档</span>
-            <button class="btn-danger" data-a="clearSave">${resetArmed ? '再次点击确认清除' : '清除存档'}</button>
+            <span>单局本地存档</span>
+            <button class="btn-danger" data-a="clearSave">${resetArmed ? '再次点击确认清除' : '清除当前进度'}</button>
           </div>
         </div>
       </div>`;
     }
+
     if (modal === 'codex') {
-      const totalNodes = STORY_NODES.filter(n => !n.fallback).length;
-      const seenNodes = STORY_NODES.filter(n => !n.fallback && st.codex[n.id]).length;
+      const allNodes = STORY_NODES.filter(n => !n.fallback && !n.beat);
+      const seenNodes = allNodes.filter(n => meta.codex[n.id] || st.codex[n.id]).length;
+      const allEnds = Object.entries(ENDINGS);
+      const seenEnds = allEnds.filter(([id]) => meta.endings[id]).length;
       let body = '';
       if (codexTab === 0) {
         body = `<div class="codex-grid">${NPCS.map(p => `<div class="cx-npc"><div class="cx-img">${renderPortrait(p)}</div><b>${p.name}</b><small>${p.role}</small></div>`).join('')}</div>`;
       } else if (codexTab === 1) {
         body = `<div class="codex-seals">${(Object.entries(SEALS) as [SealKey, (typeof SEALS)[SealKey]][]).map(([k, s]) => `<div class="cx-seal">${renderSeal(k, 64)}<div><b>${s.name}</b><small>${s.use}</small><em>${s.motto}</em></div></div>`).join('')}</div>`;
+      } else if (codexTab === 2) {
+        body = `<div class="codex-notes"><div class="cx-prog">永久收录秘闻：${seenNodes} / ${allNodes.length}</div>${allNodes.map(n => {
+          const ok = !!(meta.codex[n.id] || st.codex[n.id]);
+          return `<div class="cx-note ${ok ? 'seen' : ''}"><b>${ok ? esc(n.title) : '未启封秘闻'}</b><small>${LOCS[n.loc].name}</small></div>`;
+        }).join('')}</div>`;
       } else {
-        body = `<div class="codex-notes"><div class="cx-prog">已收录秘闻：${seenNodes} / ${totalNodes}</div>${STORY_NODES.filter(n => !n.fallback).map(n => `<div class="cx-note ${st.codex[n.id] ? 'seen' : ''}"><b>${st.codex[n.id] ? esc(n.title) : '未启封秘闻'}</b><small>${LOCS[n.loc].name}</small></div>`).join('')}</div>`;
+        body = `<div class="codex-notes"><div class="cx-prog">已达成结局：${seenEnds} / ${allEnds.length}（历史最高银先令 ${meta.bestSilver}）</div>${allEnds.map(([id, e]) => {
+          const ok = !!meta.endings[id];
+          return `<div class="cx-end ${ok ? 'seen' : ''}"><b>${ok ? esc(e.title) : '未解锁结局'}</b><span>${ok ? esc(e.text) : '在圣裘德河谷走出不同命运即可收录。'}</span></div>`;
+        }).join('')}</div>`;
       }
       return `<div class="modal-bg" role="dialog" aria-modal="true" aria-label="收藏图鉴">
         <div class="modal-box modal-tall">
-          <div class="modal-hdr"><div><div class="meta">CODEX · 收藏图鉴</div><h3>河谷卷宗</h3></div><button class="icon-btn" data-a="closeModal" aria-label="关闭">✕</button></div>
-          <div class="seg-tabs">
-            <button class="tab-btn ${codexTab === 0 ? 'on' : ''}" data-a="ctab:0">教区人物</button>
-            <button class="tab-btn ${codexTab === 1 ? 'on' : ''}" data-a="ctab:1">烫金徽印</button>
-            <button class="tab-btn ${codexTab === 2 ? 'on' : ''}" data-a="ctab:2">秘闻档案</button>
+          <div class="modal-hdr"><div><div class="meta">CODEX · 跨周目永久卷宗</div><h3>河谷卷宗</h3></div><button class="icon-btn" data-a="closeModal" aria-label="关闭">✕</button></div>
+          <div class="seg-tabs quad">
+            <button class="tab-btn ${codexTab === 0 ? 'on' : ''}" data-a="ctab:0">人物</button>
+            <button class="tab-btn ${codexTab === 1 ? 'on' : ''}" data-a="ctab:1">徽印</button>
+            <button class="tab-btn ${codexTab === 2 ? 'on' : ''}" data-a="ctab:2">秘闻</button>
+            <button class="tab-btn ${codexTab === 3 ? 'on' : ''}" data-a="ctab:3">结局</button>
           </div>
           <div class="codex-scroll">${body}</div>
         </div>
       </div>`;
     }
+
     if (modal === 'confirmSettle') {
       return `<div class="modal-bg" role="dialog" aria-modal="true"><div class="modal-box">
         <h3>本季仍有 ${st.ap} 盏烛火未用</h3>
@@ -454,6 +615,7 @@ export function mountApp(): void {
         </div>
       </div></div>`;
     }
+
     if (modal === 'outcome' && lastOutcome) {
       const o = lastOutcome;
       return `<div class="modal-bg" role="dialog" aria-modal="true"><div class="modal-box">
@@ -489,12 +651,14 @@ export function mountApp(): void {
       screen === 'title' ? viewTitle()
       : screen === 'home' ? viewHome()
       : screen === 'event' ? viewEvent()
+      : screen === 'trial' ? viewTrial()
       : screen === 'parish' ? viewParish()
       : screen === 'ledger' ? viewLedger()
       : viewSettle();
 
-    const showNav = screen !== 'title' && screen !== 'event' && !st.ending;
+    const showNav = screen !== 'title' && screen !== 'event' && screen !== 'trial' && !st.ending;
     root.innerHTML = body + (showNav ? viewNav() : '') + viewModal();
+    statFlash = {};
 
     if (screen === 'parish') {
       const tabs = document.getElementById('npcTabs');
@@ -515,8 +679,10 @@ export function mountApp(): void {
     if (a === 'goTitle') { persist(); screen = 'title'; modal = null; render(); return; }
     if (a === 'closeModal') { modal = null; resetArmed = false; render(); return; }
     if (a === 'openOrigin') { modal = 'origin'; sound.play('page'); render(); return; }
+    if (a === 'openUpgrades') { modal = 'upgrades'; sound.play('page'); render(); return; }
     if (a === 'openSettings') { modal = 'settings'; resetArmed = false; sound.play('page'); render(); return; }
-    if (a === 'openCodex') { modal = 'codex'; sound.play('page'); render(); return; }
+    if (a === 'openCodex') { meta = E.syncMetaFromRun(st); modal = 'codex'; sound.play('page'); render(); return; }
+    if (a.startsWith('rule:')) { statRuleKey = a.slice(5); modal = 'statRule'; render(); return; }
     if (a.startsWith('ctab:')) { codexTab = +a.slice(5); render(); return; }
     if (a.startsWith('pickOrigin:')) { originIdx = +a.slice(11); render(); return; }
 
@@ -524,21 +690,24 @@ export function mountApp(): void {
       const o = ORIGINS[originIdx];
       if (!o || o.locked) { showToast('该身份尚在编纂中。'); return; }
       st = E.fresh(); E.saveGame(st); modal = null; screen = 'home';
-      sound.startAmbient(); sound.play('open');
+      sound.startBgm(); sound.play('open');
       render(); showToast('账簿已启封。十季之内，守住白鹿。'); return;
     }
     if (a === 'loadSave') {
       const sv = E.loadGame();
       if (!sv) { showToast('尚无本地存档，请先开始游戏。'); return; }
-      st = sv; modal = null; screen = st.ending ? 'settle' : st.activeEvent ? 'event' : 'home';
-      sound.startAmbient(); sound.play('open');
+      st = sv; modal = null;
+      screen = st.ending ? 'settle' : st.trial ? 'trial' : st.activeEvent ? 'event' : 'home';
+      sound.startBgm(); sound.play('open');
       render(); showToast('已续读旧账。'); return;
     }
     if (a.startsWith('pref:')) {
       const [, k, v] = a.split(':');
       if (k === 'font') prefs.font = v as 'std' | 'lg';
       else if (k === 'motion') prefs.motion = !prefs.motion;
-      else if (k === 'sound') { prefs.sound = !prefs.sound; sound.setEnabled(prefs.sound); }
+      else if (k === 'bgm') { prefs.bgm = !prefs.bgm; sound.configure(prefs.bgm, prefs.sfx); if (prefs.bgm) sound.startBgm(); }
+      else if (k === 'sfx') { prefs.sfx = !prefs.sfx; sound.configure(prefs.bgm, prefs.sfx); }
+      else if (k === 'exactHints') prefs.exactHints = !prefs.exactHints;
       E.savePrefs(prefs); render(); return;
     }
     if (a === 'exportSave') {
@@ -551,13 +720,26 @@ export function mountApp(): void {
       const box = document.getElementById('saveIoBox') as HTMLTextAreaElement | null;
       const parsed = box ? E.deserializeSave(box.value.trim()) : null;
       if (!parsed) { showToast('存档码格式无效，导入失败。'); return; }
-      st = parsed; E.saveGame(st); modal = null; screen = st.ending ? 'settle' : 'home';
+      st = parsed; E.saveGame(st); modal = null;
+      screen = st.ending ? 'settle' : st.trial ? 'trial' : 'home';
       render(); showToast('存档码导入成功。'); return;
     }
     if (a === 'clearSave') {
       if (!resetArmed) { resetArmed = true; render(); return; }
       E.clearSave(); resetArmed = false; modal = null; st = E.fresh(); screen = 'title';
-      render(); showToast('本地存档已彻底清除。'); return;
+      render(); showToast('单局存档已清除（图鉴与结局谱仍永久保留）。'); return;
+    }
+    if (a.startsWith('buyUpg:')) {
+      const before = snapStats();
+      const res = E.buyUpgrade(st, a.slice(7));
+      if ('error' in res && res.error) { showToast(res.error); return; }
+      computeFlash(before); persist(); sound.play('coin');
+      render(); showToast((res as { msg: string }).msg); return;
+    }
+    if (a === 'earlyTrial') {
+      if (!E.canEarlyTrial(st)) { showToast('尚未满足提前终审条件。'); return; }
+      E.startTrial(st, true); modal = null; screen = 'trial';
+      persist(); sound.play('bell'); render(); return;
     }
     if (a.startsWith('go:')) { screen = a.slice(3) as Screen; sound.play('page'); render(); return; }
     if (a.startsWith('npc:')) { npcIdx = +a.slice(4); render(); return; }
@@ -568,7 +750,8 @@ export function mountApp(): void {
       slotIdx = i; render(); return;
     }
     if (a === 'rest') {
-      if (E.rest(st)) { persist(); sound.play('page'); render(); showToast('理智 +10，烛火熄灭一盏。'); }
+      const before = snapStats();
+      if (E.rest(st)) { computeFlash(before); persist(); sound.play('page'); render(); showToast('理智 +10，烛火熄灭一盏。'); }
       return;
     }
     if (a.startsWith('visit:')) {
@@ -577,14 +760,22 @@ export function mountApp(): void {
       persist(); screen = 'event'; sound.play('door'); render(); return;
     }
     if (a === 'leaveEvent') {
-      if (st.activeEvent?.crisis) return;
+      if (st.activeEvent?.crisis || st.activeEvent?.beat) return;
       st.activeEvent = null; screen = 'home'; persist(); render(); return;
     }
     if (a.startsWith('choose:')) {
+      const before = snapStats();
       const res = E.resolveChoice(st, +a.slice(7));
       if (!res || 'error' in res) { showToast((res as { error?: string })?.error ?? '无法执行'); return; }
+      computeFlash(before);
       persist();
       sound.play(res.rolled && !res.rolled.pass ? 'bad' : res.outcome.fx?.silver ? 'coin' : 'seal');
+      if (res.chainedTo) {
+        screen = 'event';
+        render();
+        showToast(res.outcome.text);
+        return;
+      }
       lastOutcome = {
         title: res.node.title,
         seal: res.node.seal ?? 'hart',
@@ -594,12 +785,25 @@ export function mountApp(): void {
       };
       modal = 'outcome'; screen = res.crash ? 'settle' : 'home'; render(); return;
     }
+    if (a.startsWith('trial:')) {
+      const res = E.chooseTrial(st, a.slice(6));
+      persist();
+      sound.play(res.done ? 'bell' : 'seal');
+      if (res.done) {
+        screen = 'settle';
+        render();
+        return;
+      }
+      render();
+      showToast(res.note);
+      return;
+    }
     if (a === 'closeOutcome') {
       modal = null; lastOutcome = null; if (st.ending) screen = 'settle'; render(); return;
     }
     if (a.startsWith('talk:')) {
       const p = NPCS[npcIdx];
-      const res = E.interactNpc(st, p.id, a.slice(5) as 'gift' | 'gossip' | 'scheme');
+      const res = E.interactNpc(st, p.id, a.slice(5) as 'gift' | 'favor' | 'scheme');
       if ('error' in res && res.error) { showToast(res.error); return; }
       persist(); sound.play('pass' in res && res.pass === false ? 'bad' : 'coin');
       if ('crash' in res && res.crash) screen = 'settle';
@@ -620,9 +824,10 @@ export function mountApp(): void {
       modal = 'outcome'; if (ok.crash) screen = 'settle'; render(); return;
     }
     if (a === 'useItem') {
+      const before = snapStats();
       const res = E.useItem(st, slotIdx);
       if ('error' in res && res.error) { showToast(res.error); return; }
-      persist(); sound.play('coin');
+      computeFlash(before); persist(); sound.play('coin');
       if ('crash' in res && res.crash) screen = 'settle';
       render(); showToast((res as { msg: string }).msg); return;
     }
@@ -632,15 +837,17 @@ export function mountApp(): void {
     }
     if (a === 'doAdvance') {
       modal = null;
-      const res = E.advanceSeason(st);
+      const res = E.advanceSeason(st, true);
       persist(); sound.play('bell');
       if (res.ending) { screen = 'settle'; render(); return; }
+      if (res.trial) { screen = 'trial'; render(); showToast('教区钟声敲响，第十季终审开庭！'); return; }
       if (res.crisis) { screen = 'event'; render(); showToast('换季急报送达账房。'); return; }
       screen = 'home'; render();
       const net = res.ledger?.net ?? 0;
       showToast(`新季开启，本季净结余 ${net >= 0 ? '+' : '−'}${Math.abs(net)} 银先令。`); return;
     }
     if (a === 'restartFromEnd') {
+      meta = E.syncMetaFromRun(st);
       E.clearSave(); st = E.fresh(); screen = 'title'; modal = null; render(); return;
     }
   }
@@ -649,7 +856,7 @@ export function mountApp(): void {
     const b = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-a]');
     if (!b || b.disabled) return;
     const a = b.dataset.a ?? '';
-    const mutating = /^(choose:|talk:|proof:|useItem|rest|advance|doAdvance|startOrigin|clearSave)/.test(a);
+    const mutating = /^(choose:|talk:|proof:|useItem|rest|advance|doAdvance|startOrigin|clearSave|buyUpg:|trial:)/.test(a);
     const now = performance.now();
     if (mutating && now < clickLock) return;
     if (mutating) clickLock = now + 180;

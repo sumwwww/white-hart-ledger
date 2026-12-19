@@ -46,7 +46,8 @@ export const OutcomeSchema = v.object({
   lose: v.optional(v.array(v.string())),
   set: v.optional(v.array(v.string())),
   clear: v.optional(v.array(v.string())),
-  queue: v.optional(v.array(v.tuple([v.string(), v.number()])))
+  queue: v.optional(v.array(v.tuple([v.string(), v.number()]))),
+  next: v.optional(v.string()) // 多拍连贯对话：直接衔接下一幕节点（不额外扣烛火）
 });
 
 export const CheckSchema = v.object({
@@ -60,6 +61,8 @@ export const CheckSchema = v.object({
 export const ChoiceSchema = v.object({
   label: v.pipe(v.string(), v.minLength(2)),
   cost: v.optional(v.number()),
+  veraPrice: v.optional(v.boolean()), // 维拉药价标记：持有 veraDiscount 自动半价
+  riskHint: v.optional(v.string()),   // 叙事化风险提示（替代剧透型电子表格数字）
   req: v.optional(CondSchema),
   check: v.optional(CheckSchema),
   ok: OutcomeSchema,
@@ -76,6 +79,7 @@ export const StoryNodeSchema = v.object({
   once: v.optional(v.boolean()),
   cooldown: v.optional(v.number()),
   chain: v.optional(v.boolean()),
+  beat: v.optional(v.boolean()), // 二段对话续幕（仅由前幕 next 触发，不入随机池）
   crisis: v.optional(v.boolean()),
   fallback: v.optional(v.boolean()),
   deep: v.optional(NpcIdSchema),
@@ -96,5 +100,5 @@ export type Check = v.InferOutput<typeof CheckSchema>;
 export type Choice = v.InferOutput<typeof ChoiceSchema>;
 export type StoryNode = v.InferOutput<typeof StoryNodeSchema>;
 
-/** 严禁晦涩缩写正则：全局校验（Vitest 与构建期自动运行） */
+/** 严禁晦涩缩写正则：全局校验 */
 export const BAD_ABBR_RE = /(?:^|[\s·])(?:心|银)\s*[+−-]\d|\b\d+s\b/;

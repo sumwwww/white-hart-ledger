@@ -81,10 +81,20 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
     req: { min: { 'ines.aff': 75 }, flags: ['inesPartner'], not: ['inesGone'] },
     text: '深秋雨夜，伊内丝锁死后院木门，把一册抄满河谷权贵脏事的黑皮小本摊在油灯下。「夫人，休伯特、马丁、骑士老爷——他们全以为女人只能靠裤裆活命。」她眼里烧着野火，「终审过了，咱们把白鹿做成全郡最大的地下情报窟，利润对半分，您坐东家，我跑暗线。」',
     choices: [
-      { label: '割破指尖在黑皮账页按印立盟',
-        ok: { fx: { sanity: 8, infamy: 4 }, npc: { ines: { aff: 15 } }, set: ['inesPact'], text: '两道淡红血印并排落在暗账扉页。你们喝干了一整壶黑麦烈酒，窗外风雨仿佛再也吹不进白鹿。' } },
+      { label: '把小刀推过桌面，听她细说分工与誓约',
+        ok: { next: 'aly_ines_pact_2', text: '伊内丝没有犹豫，拿起小刀在油灯火苗上炙了炙。' } },
       { label: '拍拍她的手：先活过终审再谈天下',
         ok: { fx: { sanity: 4 }, npc: { ines: { aff: 6 } }, text: '她笑了笑收起黑皮本：「好，先拿六十枚银先令砸烂休伯特的狗头。」' } }
+    ]
+  },
+  {
+    id: 'aly_ines_pact_2', title: '双姝暗账 · 血印', loc: 'alley', seal: 'rose', beat: true, once: true,
+    text: '「账簿归您，暗哨归我，」伊内丝利落地在指腹划出一道细口，把血珠按在黑皮册扉页，「往后谁敢动白鹿一根指头，咱们就把他家里的腌臜事贴满教堂大门。夫人，您敢不敢跟我把圣裘德河谷翻过来？」',
+    choices: [
+      { label: '割破指尖并排按印，结下生死暗盟',
+        ok: { fx: { sanity: 8, infamy: 4 }, npc: { ines: { aff: 15 } }, set: ['inesPact'], text: '两道淡红血印并排落在暗账扉页。你们喝干了一整壶黑麦烈酒，窗外风雨仿佛再也吹不进白鹿。' } },
+      { label: '只按墨印不沾血：做买卖可以，命各自留着',
+        ok: { fx: { sanity: 4, dignity: 2 }, npc: { ines: { aff: 6 } }, text: '伊内丝挑眉一笑：「到底还是夫人算得精。」她仍把账本交给了你。' } }
     ]
   },
 
@@ -98,7 +108,7 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
         ok: { fx: { dignity: 6, infamy: -6 }, npc: { thomas: { aff: 10 } }, text: '饿极的农夫抢着面包散开了，鞭笞者骂了几句悻悻离村。托马斯劫后余生般向你致谢。' } },
       { label: '混在人群里高喊：圣坛银圣杯都不见了，先查查神父！',
         ok: { fx: { infamy: -4 }, npc: { thomas: { aff: -25, sus: 25 } }, text: '狂热人群瞬间涌向圣器室，托马斯吓得反锁钟楼躲到半夜，对你恨之入骨。' } },
-      { label: '趁混乱潜入教堂后院，顺手摸走传唤吏落下的文书包', req: { noProof: 'summoner_writ', slot: true }, check: { stat: 'sanity', dc: 48 },
+      { label: '趁混乱潜入教堂后院，顺手摸走传唤吏落下的文书包', req: { noProof: 'summoner_writ', slot: true }, check: { stat: 'sanity', dc: 48 }, riskHint: '失手将遭鞭笞者抽打并损体面',
         ok: { gain: ['proof:summoner_writ'], fx: { infamy: 2 }, text: '包里竟然夹着一张盖好红印的空白拉丁传票——教会勒索良民的脏工具。' },
         fail: { fx: { dignity: -5, sanity: -4 }, text: '一个鞭笞者认出你，甩手一鞭抽破了你的斗篷，你狼狈逃回酒馆。' } }
     ]
@@ -108,10 +118,20 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
     req: { min: { 'thomas.aff': 72 }, not: ['thomasFallen'] },
     text: '子夜礼拜堂，托马斯脱下沉重的黑色法衣扔在冰冷石阶上，脸色病态潮红。他手里攥着圣裘德教区的红蜡总印：「只要我把白鹿的地产归属重新抄进教区总册，休伯特的传票就是废纸。玛格丽特，我为你背叛了天主——今夜别再把我推开。」',
     choices: [
-      { label: '熄灭祭坛最后一支蜡烛，应下他的禁忌交易',
-        ok: { fx: { pressure: -20, infamy: 6, sanity: 4 }, npc: { thomas: { aff: 15 } }, set: ['thomasPact', 'thomasWitness'], text: '黑暗吞没了十字架。次日清晨，教区总册上你的名字旁多了一枚鲜红滚烫的司铎总印。' } },
+      { label: '步步逼近圣坛，先看他如何落印',
+        ok: { next: 'chu_thomas_vow_2', text: '他浑身发抖地摊开厚重的教区总册，红蜡在烛火上融成滴落的血珠。' } },
       { label: '冷声提醒他：拿印来换，别拿神父的痴心来压我',
         ok: { fx: { dignity: 4, pressure: -8 }, npc: { thomas: { aff: -8, sus: 10 } }, text: '他眼里闪过绝望的羞辱，仍颤抖着盖了半份副印才仓皇逃进侧门。' } }
+    ]
+  },
+  {
+    id: 'chu_thomas_vow_2', title: '破戒之夜 · 烛灭', loc: 'church', seal: 'chalice', beat: true, once: true,
+    text: '鲜红滚烫的教区总印落在了你的名字旁，羊皮纸发出微焦的气息。托马斯扔下印章，颤抖冰凉的十指捧住你的脸颊，像溺水之人抓住最后一根浮木：「我把灵魂押给你了……现在，熄灯。」',
+    choices: [
+      { label: '吹灭祭坛最后一支蜡烛，接下这段禁忌羁绊',
+        ok: { fx: { pressure: -22, infamy: 6, sanity: 5 }, npc: { thomas: { aff: 15 } }, set: ['thomasPact', 'thomasWitness', 'thomasBond'], text: '黑暗吞没了十字架。次日清晨，教区总册上你的名字旁留着一枚不可撤销的司铎红印。' } },
+      { label: '收起盖好印的证明转身就走，留他在冷石阶上发抖',
+        ok: { fx: { pressure: -15, dignity: 3 }, npc: { thomas: { aff: -12, sus: 15 } }, set: ['thomasWitness'], text: '你吹灭蜡烛只是为了掩盖脚步声。门合上时，黑暗里传来压抑的呜咽。' } }
     ]
   },
 
@@ -123,7 +143,7 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
     choices: [
       { label: '替他暗中销赃，赚取丰厚回扣',
         ok: { fx: { silver: 7, infamy: 5 }, npc: { roland: { aff: 10 } }, text: '河岸黑商连夜收走脏银，罗兰痛快分给你七枚银先令，眼神越发炙热。' } },
-      { label: '私下截留染血圣爵作为反制罗兰的把柄', req: { noProof: 'looted_silver', slot: true }, check: { stat: 'sanity', dc: 55 },
+      { label: '私下截留染血圣爵作为反制罗兰的把柄', req: { noProof: 'looted_silver', slot: true }, check: { stat: 'sanity', dc: 55 }, riskHint: '失手将彻底激怒罗兰',
         ok: { gain: ['proof:looted_silver'], npc: { roland: { sus: 12 } }, text: '你谎称买家压价拖延，暗中把染血圣爵藏进地窖——这可是够上教会法庭的铁证。' },
         fail: { fx: { sanity: -6 }, npc: { roland: { aff: -15, sus: 18 } }, text: '罗兰一眼看穿你的小算盘，铁手套掐住你的下巴冷笑：「小寡妇，别在狼嘴里偷肉。」' } },
       { label: '摇头拒接染血的死人财',
@@ -132,13 +152,23 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
   },
   {
     id: 'tav_roland_duel', title: '骑士的清算', loc: 'tavern', seal: 'hart', weight: 28, once: true, deep: 'roland',
-    req: { season: [5, 9], min: { 'roland.aff': 65 }, not: ['rolandEnemy', 'hubertPoisoned', 'hubertExposed'] },
+    req: { season: [5, 9], min: { 'roland.aff': 55 }, not: ['rolandEnemy', 'hubertPoisoned', 'hubertExposed'] },
     text: '深冬寒夜，罗兰把沾雪的长剑横拍在柜台上。「休伯特今晚在磨坊喝得像死猪，回村必过河岸独木桥。」他盯着你，语气平淡得像谈宰杀一头肥羊，「你只要点一下头，明天河里就会多一具淹死的醉鬼——代价是终审后白鹿门口挂我的旗。」',
     choices: [
-      { label: '轻轻点头，递给他一壶暖身烈酒',
-        ok: { fx: { pressure: -50, infamy: 8, sanity: -12 }, npc: { roland: { aff: 15 } }, set: ['rolandBetrothed', 'rolandPatron', 'hubertPoisoned'], text: '次日拂晓，河滩芦苇里捞起休伯特浮肿发青的尸体。全村都说他贪杯跌河，只有你看见罗兰马鞍上擦不净的泥印。' } },
+      { label: '替他倒满一壶烈酒，问清他的条件',
+        ok: { next: 'tav_roland_duel_2', text: '罗兰一口灌下烈酒，铁手套重重按在你手背上。' } },
       { label: '按住他的剑鞘：我要在公堂上亲手撕碎他，不要暗杀',
         ok: { fx: { dignity: 5, pressure: -10 }, npc: { roland: { aff: 6 } }, text: '罗兰眯眼笑了一声收剑入鞘：「够种。终审那天我亲自去替你压阵。」' } }
+    ]
+  },
+  {
+    id: 'tav_roland_duel_2', title: '骑士的清算 · 独木桥', loc: 'tavern', seal: 'hart', beat: true, once: true,
+    text: '「很简单，」罗兰俯身靠近，雪气混着铁锈味扑面而来，「白鹿归你管，银账你留七成，领主那头我挡着。但从此以后，我是白鹿和你的唯一庇护人——休伯特那蠢猪，今晚就让他喂鱼。」',
+    choices: [
+      { label: '轻轻点头，默许独木桥上的「意外」',
+        ok: { fx: { pressure: -50, infamy: 8, sanity: -12 }, npc: { roland: { aff: 18 } }, set: ['rolandBetrothed', 'rolandPatron', 'hubertPoisoned'], text: '次日拂晓，河滩芦苇里捞起休伯特浮肿发青的尸体。全村都说他贪杯跌河，只有你看见罗兰马鞍上擦不净的泥印。' } },
+      { label: '抽回手：不要他的命，只要你终审当天替我站台',
+        ok: { fx: { pressure: -18, dignity: 2 }, npc: { roland: { aff: 10 } }, set: ['rolandBetrothed', 'rolandPatron'], text: '罗兰大笑起身：「仁慈的寡妇。记住你今晚应下的铁手套。」' } }
     ]
   },
 
@@ -148,7 +178,7 @@ export const M1_EXPANSION_NODES: StoryNode[] = [
     req: { season: [2, 8], not: ['veraGone'] },
     text: '连绵阴雨泡坏了酒窖半袋黑麦，麦粒上长满紫黑色毒麦角——农夫误食会患上「圣安东尼之火」，四肢溃烂发疯。维拉婆婆闻着味找上门，独眼发亮：「别倒粪坑！黑麦角提炼的致幻酊，郡城那些腻味了酒色的贵族老爷花大钱抢着买！」',
     choices: [
-      { label: '出两枚先令请维拉提炼黑麦角酊剂留作暴利买卖', cost: 2,
+      { label: '请维拉提炼黑麦角酊剂留作暴利买卖', cost: 2, veraPrice: true,
         ok: { gain: ['item:ergot_tincture'], fx: { infamy: 3 }, npc: { vera: { aff: 10 } }, text: '三日后她递给你一只紫黑色小琉璃瓶：「一滴见鬼神，三滴送西天，卖给阔佬最赚钱。」' } },
       { label: '把发霉毒麦直接贱卖给维拉换现银',
         ok: { fx: { silver: 5, infamy: 4 }, npc: { vera: { aff: 8 } }, text: '她痛快掏出五枚先令扛走毒麦。至于这些黑麦最后进了谁的肚子，你没敢问。' } },

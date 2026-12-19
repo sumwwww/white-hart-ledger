@@ -1,6 +1,6 @@
 import type { Fx, LocKey, NpcDelta, NpcId, SealKey } from './schema';
 
-export const VERSION = '1.6.0';
+export const VERSION = '2.0.0';
 
 export const CFG = {
   target: 60,
@@ -10,7 +10,7 @@ export const CFG = {
   start: { silver: 18, dignity: 62, infamy: 15, sanity: 78, pressure: 24 },
   perSeason: { sanity: -5, sanityWinter: -8, infamy: -1, pressure: 9 },
   check: { base: 50, k: 2, min: 5, max: 95, dazedAt: 30, dazedPenalty: 15 },
-  crash: { sanity: 0, infamy: 100, pressure: 100, dignity: 0, debtSeasons: 2 },
+  crash: { sanity: 0, infamy: 90, pressure: 100, dignity: 20, debtSeasons: 2 },
   slots: 5,
   heldSusGain: 2,
   stealAt: 90,
@@ -22,21 +22,66 @@ export const CFG = {
 
 export const SEASONS = ['春', '夏', '秋', '冬'] as const;
 
-export const STATS: Record<string, { name: string; short?: string; unit?: string }> = {
-  silver: { name: '银先令', short: '先令' },
-  dignity: { name: '体面' },
-  infamy: { name: '恶名' },
-  sanity: { name: '理智' },
-  pressure: { name: '压迫度', unit: '%' },
-  aff: { name: '情谊' },
-  sus: { name: '戒心' }
+export const STATS: Record<string, { name: string; short?: string; unit?: string; rule: string }> = {
+  silver: { name: '银先令', short: '先令', rule: '十季终审前须凑齐目标银先令。若连续 2 季结账后银先令为负，将签下《债役契》提前崩盘。' },
+  dignity: { name: '体面', rule: '体面 ≥70 每季酒馆多赚 2 银先令；低于 35 客流流失。降至 20 以下（或体面 ≤38 且恶名 ≥70）将遭《纸帽游街》没收寡妇产。' },
+  infamy: { name: '恶名', rule: '恶名 ≥70 将引来总铎宗教巡视；达到 90 将被教会法庭判处《白衣苦修》提前崩盘。' },
+  sanity: { name: '理智', rule: '换季自然消耗（冬日加剧）。≤30 进入恍惚状态（检定胜算 −15%）；归零将送入《疯妇塔》。' },
+  pressure: { name: '压迫度', unit: '%', rule: '休伯特的夺产逼迫，每季递增。≥50/75 触发砸门与夺钥急报；达 100% 将遭《门闩换了手》提前夺产。' },
+  aff: { name: '情谊', rule: '情谊越高人物台词越松弛，达 45~75 解锁专属深线事件与终审结局。' },
+  sus: { name: '戒心', rule: '持有某人把柄每季令其戒心 +2；戒心 ≥75 触发警觉台词，达 90 将暗中反噬偷回把柄。' }
+};
+
+export interface UpgradeDef {
+  id: string;
+  flag: string;
+  name: string;
+  cost: number;
+  desc: string;
+  effectText: string;
+}
+
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'rooms', flag: 'upgRooms', name: '修缮楼上雅间', cost: 10, desc: '换掉霉烂草垫、添置厚窗帘，吸引富商与骑士包房。', effectText: '每季酒馆毛利永久 +3 银先令' },
+  { id: 'guards', flag: 'upgGuards', name: '雇佣看门恶汉', cost: 12, desc: '雇两个退伍长矛手守夜，休伯特的磨坊地痞不敢轻易砸门。', effectText: '每季压迫度增速 −4%' },
+  { id: 'advocate', flag: 'hasAdvocate', name: '预聘郡城讼师', cost: 8, desc: '提前重金聘请熟悉英语新法的老讼师，终审时砍掉诉讼杂费。', effectText: '终审银先令目标永久 −5' }
+];
+
+export const BUFF_LABELS: Record<string, { label: string; tone: 'good' | 'dark' | 'warn' }> = {
+  upgRooms: { label: '雅间进账 +3', tone: 'good' },
+  upgGuards: { label: '护卫压制', tone: 'good' },
+  hasAdvocate: { label: '讼师目标 −5', tone: 'good' },
+  cellarRepaired: { label: '酒窖修缮 +1', tone: 'good' },
+  inesPartner: { label: '伊内丝二掌柜', tone: 'good' },
+  inesSaved: { label: '伊内丝死忠', tone: 'good' },
+  cheapGrain: { label: '低价黑麦 +1', tone: 'good' },
+  maltStock: { label: '下季麦芽 +5', tone: 'good' },
+  martinLeashed: { label: '马丁免税', tone: 'good' },
+  martinFavour: { label: '楼上免税契', tone: 'warn' },
+  martinOwes: { label: '马丁人情减税', tone: 'good' },
+  taxBribed: { label: '下季已改账免税', tone: 'good' },
+  rolandPatron: { label: '罗兰保书', tone: 'good' },
+  rolandOwes: { label: '罗兰欠人情', tone: 'good' },
+  rolandBetrothed: { label: '骑士铁手套', tone: 'dark' },
+  rolandSpurned: { label: '罗兰记仇', tone: 'warn' },
+  rolandEnemy: { label: '罗兰死敌', tone: 'warn' },
+  veraPartner: { label: '黑药分成 +3', tone: 'dark' },
+  veraDiscount: { label: '维拉半价药', tone: 'good' },
+  thomasWitness: { label: '教区贞洁证', tone: 'good' },
+  thomasBond: { label: '神父暗情', tone: 'dark' },
+  grainWitness: { label: '卖谷人作保', tone: 'good' },
+  seekWitness: { label: '街坊助讼人', tone: 'good' },
+  hubertExposed: { label: '伪契已败露', tone: 'good' },
+  hubertDoubted: { label: '地契遭疑', tone: 'good' },
+  notaryDead: { label: '河底浮尸愧疚', tone: 'warn' },
+  gossipEdge: { label: '设局胜算 +15%', tone: 'good' }
 };
 
 export const LOCS: Record<LocKey, { name: string; seal: SealKey; cat: string; hint: string; art: string }> = {
-  tavern: { name: '酒馆厅堂', seal: 'moon', cat: '厅堂见闻', hint: '卖酒收账 · 醉汉与私话', art: 'tavern' },
-  church: { name: '教区教堂', seal: 'chalice', cat: '教区秘闻', hint: '告解赦免 · 圣坛下的烂账', art: 'church' },
-  market: { name: '庄园集市', seal: 'scales', cat: '集市见闻', hint: '周转买卖 · 税吏与绞架', art: 'market' },
-  alley: { name: '暗巷后院', seal: 'rose', cat: '暗巷密事', hint: '黑市禁药 · 血钱与高危', art: 'alley' },
+  tavern: { name: '酒馆厅堂', seal: 'moon', cat: '厅堂见闻', hint: '卖酒记账 · 楼上私话', art: 'tavern' },
+  church: { name: '教区教堂', seal: 'chalice', cat: '教区秘闻', hint: '告解赦免 · 圣坛黑账', art: 'church' },
+  market: { name: '庄园集市', seal: 'scales', cat: '集市见闻', hint: '周转买卖 · 税吏绞架', art: 'market' },
+  alley: { name: '暗巷后院', seal: 'rose', cat: '暗巷密事', hint: '黑市禁药 · 高危血钱', art: 'alley' },
   home: { name: '账房', seal: 'hart', cat: '急报', hint: '', art: 'tavern' }
 };
 
@@ -74,6 +119,7 @@ export interface NpcDef {
   init: { aff: number; sus: number };
   proof: string;
   hint: string;
+  favor: { name: string; hint: string; cost?: number; minAff?: number };
   lines: { low: string; mid: string; high: string; wary: string };
   gift: Fx;
   gossip: Fx;
@@ -84,6 +130,7 @@ export const NPCS: NpcDef[] = [
     id: 'hubert', name: '休伯特', role: '亡夫的弟弟', img: 'npc_hubert', seal: 'scales',
     init: { aff: 20, sus: 55 }, proof: 'forged_deed',
     hint: '他把那张地契贴在胸口，却死活不让人核对落款日期和公证人。',
+    favor: { name: '放话搅黄债局', hint: '恶名 +2 · 压迫度 −7% · 休伯特戒心 +6' },
     lines: {
       low: '「嫂子，我哥入土都半年了，你腰间那串钥匙磨得发亮，夜里床板却凉得像停尸房。识相点，人和酒馆一起交出来，省得上公堂丢脸。」',
       mid: '「别拿你那双寡妇眼瞪我。你男人咽气前欠我三桶麦酒钱，还有替他打棺材的银子——你拿什么还？拿你这身细皮嫩肉？」',
@@ -96,6 +143,7 @@ export const NPCS: NpcDef[] = [
     id: 'martin', name: '马丁税吏', role: '教区收税人', img: 'npc_martin', seal: 'scales',
     init: { aff: 30, sus: 35 }, proof: 'double_tax',
     hint: '他那双沾满墨水的胖手总护着袖里的私账，公库收一半，他自己吞一半。',
+    favor: { name: '塞钱暗改税单', hint: '消耗 2 银先令 · 本季免缴什一税 · 恶名 +2', cost: 2 },
     lines: {
       low: '「我只认蜡印和足银。寡妇哭得再好看，教区书记也不拿眼泪抵什一税。」',
       mid: '「账本是死的，人是活的嘛，玛格丽特。你要是肯把晚上的门留条缝，这季的麦酒税，我笔尖一抖就能少写两行。」',
@@ -108,6 +156,7 @@ export const NPCS: NpcDef[] = [
     id: 'ines', name: '伊内丝', role: '酒馆女侍', img: 'npc_ines', seal: 'moon',
     init: { aff: 45, sus: 20 }, proof: 'silver_spoon',
     hint: '她总在客人烂醉脱衣时顺手摸走值钱的小玩意，围裙口袋永远鼓着。',
+    favor: { name: '买楼上枕边情报', hint: '消耗 1 银先令 · 设局胜算 +15% · 情谊 +4', cost: 1 },
     lines: {
       low: '「工钱按季结清，酒鬼摸屁股我拿木勺敲，别的闲事别叫我沾手。在这破河谷，多长一只眼睛死得快。」',
       mid: '「楼上那帮老爷脱了裤子嘴就松。您想知道谁欠了赌债、谁睡了谁的老婆，给两个铜板，我连他们喘气的声儿都学给您听。」',
@@ -120,6 +169,7 @@ export const NPCS: NpcDef[] = [
     id: 'thomas', name: '托马斯神父', role: '圣裘德教区神父', img: 'npc_thomas', seal: 'chalice',
     init: { aff: 40, sus: 25 }, proof: 'pawned_chalice',
     hint: '圣坛上的银圣杯被人换成了镀锡假货，他最近总往河对岸的暗娼与当铺跑。',
+    favor: { name: '私下告解洗名', hint: '消耗 2 银先令 · 恶名 −8 · 理智 +4', cost: 2 },
     lines: {
       low: '「天主宽恕一切肉体的软弱，但教区的什一税和亡灵弥撒费，一个便士也不能少。」',
       mid: '「你来告解，却从不说夜里的念头。玛格丽特，守寡的女人最容易被魔鬼钻空子……坐近些，格栅隔着，我听不清你的呼吸。」',
@@ -132,6 +182,7 @@ export const NPCS: NpcDef[] = [
     id: 'roland', name: '罗兰爵士', role: '领主的骑士', img: 'npc_roland', seal: 'hart',
     init: { aff: 25, sus: 40 }, proof: 'desert_roll',
     hint: '普瓦捷之战前夜他收了黑钱放走十一名庄园征兵，还在法国烧过整座修道院。',
+    favor: { name: '借骑士威势压阵', hint: '需情谊 ≥35 · 压迫度 −12% · 情谊 −4', minAff: 35 },
     lines: {
       low: '「雪前把地租送到庄园。领主不在乎死的是你丈夫还是村里的老母牛，地租少一枚先令，我就牵你的酒桶抵账。」',
       mid: '「休伯特这种货色，在法国连给我牵马都不配，一剑鞘就能砸烂他的牙。你只要开口求我——当然，你知道我不要口头的谢。」',
@@ -144,6 +195,7 @@ export const NPCS: NpcDef[] = [
     id: 'vera', name: '维拉婆婆', role: '后巷草药商', img: 'npc_vera', seal: 'rose',
     init: { aff: 35, sus: 30 }, proof: 'forbidden_receipt',
     hint: '她靠给老爷们的情妇和修道院女仆配落胎药与慢毒发财，收据全藏在灶台砖缝里。',
+    favor: { name: '暗购一瓶安神苦药', hint: '消耗 3 银先令（半价优惠 1 先令）· 获随身药瓶', cost: 3 },
     lines: {
       low: '「先见银子再抓药。我这儿不管救人灵魂，只管让该睡的睡、该流的流干净、该闭嘴的永远闭嘴。」',
       mid: '「安神的麦角、助兴的斑蝥、落胎的芸香、还有让恶棍吐血像得肺痨的乌头——你一个年轻寡妇守着酒馆，迟早每样都得买一瓶。」',

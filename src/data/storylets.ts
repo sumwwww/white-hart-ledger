@@ -336,8 +336,8 @@ const BASE_NODES: StoryNode[] = [
     text: '黑死病后壮丁死绝，国王颁下《劳工法》严禁私涨工钱，违者坐牢罚款。暗巷墙根下，三个外乡逃亡泥瓦匠压低帽檐找你谈条件：领主只给旧价一便士，他们宁愿黑夜里替你抢修漏雨的酒窖顶，但要现结两倍工钱且绝不声张。',
     choices: [
       { label: '违法高价雇他们连夜修窖，换后几季多产好酒', cost: 4,
-        ok: { fx: { infamy: 3 }, set: ['inesPartner'], text: '一夜工夫酒窖滴水不漏，霉味全消。他们拿钱消失在晨雾里，而你从此每季都能多卖出一桶好酒。' } },
-      { label: '压价敲竹杠：不干我就告你们违反《劳工法》', check: { stat: 'dignity', dc: 52 },
+        ok: { fx: { infamy: 3 }, set: ['cellarRepaired'], text: '一夜工夫酒窖滴水不漏，霉味全消。他们拿钱消失在晨雾里，而你从此每季都能多卖出一桶好酒。' } },
+      { label: '压价敲竹杠：不干我就告你们违反《劳工法》', check: { stat: 'dignity', dc: 52 }, riskHint: '失手将遭流民抢劫与羞辱',
         ok: { fx: { silver: 3, infamy: 5 }, text: '领头的泥瓦匠咬碎了牙，掏出三枚先令买你闭嘴，恶狠狠啐了口唾沫连夜逃离河谷。' },
         fail: { fx: { dignity: -4, sanity: -4 }, text: '三个人把你堵进死胡同抢走了钱袋里的零钱，还推你摔进了一滩烂泥。' } },
       { label: '直接向庄园法警举报领赏',
@@ -351,10 +351,10 @@ const BASE_NODES: StoryNode[] = [
     choices: [
       { label: '掏出五枚银先令买他亲笔自白与伪印拓样', cost: 5, req: { noProof: 'forged_deed', slot: true },
         ok: { gain: ['proof:forged_deed'], text: '他拿残指蘸着红蜡按上手印，狞笑道：「这张纸够把休伯特送上颈手枷，也够把老子送上绞架——老子反正活够了。」' } },
-      { label: '拿尖刀抵住他喉咙威胁立刻送官', check: { stat: 'dignity', dc: 50 }, req: { noProof: 'forged_deed', slot: true },
+      { label: '拿尖刀抵住他喉咙威胁立刻送官', check: { stat: 'dignity', dc: 50 }, riskHint: '失手老骗子会逃离河谷，断掉伪契线索', req: { noProof: 'forged_deed', slot: true },
         ok: { gain: ['proof:forged_deed'], fx: { infamy: 3 }, text: '老骗子尿湿了破裤裆，颤抖着把伪造经过写得一清二楚。' },
         fail: { set: ['notaryFled'], fx: { sanity: -3 }, text: '他抓起一把草木灰扬进你眼里翻窗逃跑，从此在河谷人间蒸发。' } },
-      { label: '转头把老骗子的躲藏处卖给休伯特灭口',
+      { label: '转头把老骗子的躲藏处卖给休伯特灭口', riskHint: '沾染人命，余下每季都将心神不宁',
         ok: { fx: { silver: 7, infamy: 6, sanity: -10, pressure: -6 }, npc: { hubert: { aff: 14 } }, set: ['notaryDead'], text: '三天后圣裘德河捞起一具喉咙被割开的浮尸。你在账本记下七枚银先令，墨水晕开像一滩暗血。' } }
     ]
   },
@@ -364,9 +364,9 @@ const BASE_NODES: StoryNode[] = [
     text: '马丁带着四个凶神恶煞的庄园打手闯进白鹿，铁棍直敲酒窖西墙。「有人举报你私藏走私羊毛！」马丁一把攥住你的胳膊，满嘴烂牙喷着酒气，「搜查可以抄得你倾家荡产，也可以草草收兵——就看寡妇肯拿钱买，还是肯上楼陪老子快活。」',
     choices: [
       { label: '咬牙塞给他六枚银先令打发瘟神', cost: 6, ok: { npc: { martin: { aff: 5 } }, fx: { infamy: 2 }, text: '银币落进他油腻的皮袋，打手们象征性敲了两下墙砖，拎走一壶酒扬长而去。' } },
-      { label: '冷着脸带他上楼，用肉体换西墙不破',
+      { label: '冷着脸带他上楼，用肉体换西墙不破', riskHint: '理智重创、体面受损，马丁大为受用',
         ok: { fx: { sanity: -14, dignity: -5 }, npc: { martin: { aff: 16 } }, text: '楼梯十四级，每一级都像踩在碎玻璃上。他喘息着从你身上滚下去后，楼下打手喝完了一桶麦酒，西墙一块砖都没动。' } },
-      { label: '冷笑一声：尽管拆墙，拆不出东西就上公堂', check: { stat: 'dignity', dc: 55 },
+      { label: '冷笑一声：尽管拆墙，拆不出东西就上公堂', check: { stat: 'dignity', dc: 55 }, riskHint: '高风险：搜出脏货将遭重罚与恶名暴涨',
         ok: { fx: { dignity: 3 }, text: '他们抡锤砸裂了三块砖竟空无一物——你亡夫设的假夹层深在地下三尺。马丁骂骂咧咧收兵。' },
         fail: { fx: { silver: -6, infamy: 12, dignity: -8 }, text: '夹层被铁撬掘开，未税羊毛滚落一地。你被当场搜走六枚先令罚金，丑闻传遍整个教区。' } }
     ]
@@ -377,7 +377,7 @@ const BASE_NODES: StoryNode[] = [
     text: '休伯特没立刻咽气，却在一旬内瘦得脱相，整夜呕黑血。城里来的放血庸医胡诌是「黑胆汁淤积」。暗巷口，维拉婆婆把玩着一只空陶瓶，浑浊的独眼闪着精光：「放血大夫是蠢猪，老娘不是。四枚封口银，不然我就告诉法警他喝了谁家的酒。」',
     choices: [
       { label: '塞给她四枚先令封住她的臭嘴', cost: 4, ok: { npc: { vera: { aff: 6 } }, text: '她咬了咬银币塞进破袍：「放心，死人不会说话，老娘的嘴比棺材板还严。」' } },
-      { label: '冷笑反咬：卖毒药的巫婆上了火刑架可比我烧得旺', check: { stat: 'sanity', dc: 50 },
+      { label: '冷笑反咬：卖毒药的巫婆上了火刑架可比我烧得旺', check: { stat: 'sanity', dc: 50 }, riskHint: '失手将引爆投毒流言，恶名飙升',
         ok: { npc: { vera: { sus: 12 } }, text: '她死盯你良久，忽然桀桀怪笑：「好毒的丫头，比老娘当年还狠！」从此谁也没再提那瓶乌头。' },
         fail: { fx: { infamy: 16 }, npc: { vera: { aff: -18 } }, text: '三天后全河谷疯传白鹿的寡妇在酒里下巫毒害死亲夫与小叔，连醉鬼都不敢轻易进门。' } },
       { label: '提着灯去磨坊后屋看他咽气前的模样', ok: { fx: { sanity: -9, pressure: -6 }, npc: { hubert: { aff: 10 } }, text: '他躺在发臭的草席上吐着血沫，认出你时竟露出几分恐惧与哀求。你静静看了一刻钟，转身吹灭了油灯。' } }
@@ -388,8 +388,8 @@ const BASE_NODES: StoryNode[] = [
     req: { min: { 'vera.aff': 50 }, not: ['veraGone', 'hubertPoisoned', 'hubertBride'] },
     text: '炭盆映得维拉满脸沟壑像老树皮。她推来两只黑陶瓶：左边是浓芸香，「治失眠、落孽种，喝了还能活」；右边无字无印，「乌头慢毒，混进麦酒尝不出味，半月吐血而亡，连教士都当是旧疫复发。休伯特每晚都在磨坊喝白鹿的酒，丫头，你自己选。」',
     choices: [
-      { label: '花三枚先令买下芸香安眠水', cost: 3, ok: { gain: ['item:sleep_draught'], text: '「留着吧，」维拉沙哑地说，「终审前那几夜，人最容易疯。」' } },
-      { label: '花六枚先令买下那瓶无标乌头毒', cost: 6,
+      { label: '买下芸香安眠水', cost: 3, veraPrice: true, ok: { gain: ['item:sleep_draught'], text: '「留着吧，」维拉沙哑地说，「终审前那几夜，人最容易疯。」' } },
+      { label: '买下那瓶无标乌头毒', cost: 6, veraPrice: true, riskHint: '开启下毒暗线，高恶名与良心反噬',
         ok: { gain: ['item:bitter_draught'], fx: { infamy: 3 }, npc: { vera: { aff: 6 } }, queue: [['tav_poison', 0]], text: '她一声不吭，用沾油的麻布把黑陶瓶缠了三层递给你。你的指尖冰得像摸到了死尸。' } },
       { label: '摇头拒绝：我还没到买毒杀人的地步', ok: { fx: { sanity: 2 }, npc: { vera: { aff: -5 } }, text: '「都这么说，」她把毒瓶收回暗格，「被逼到墙角时，个个跑得比野狗还快。」' } }
     ]
@@ -398,7 +398,7 @@ const BASE_NODES: StoryNode[] = [
     id: 'aly_routine', title: '暗巷脏活', loc: 'alley', seal: 'rose', weight: 1, fallback: true,
     text: '夜巷没有圣像，只有老鼠啃腐肉的沙沙声、低贱的喘息和不见光的交易。',
     choices: [
-      { label: '帮私枭把一包来路不明的脏货渡过河', ok: { fx: { silver: 4, infamy: 9, sanity: -4 }, text: '包裹渗着不明腥气，你死死忍住没拆。拿回四枚染污银币时，两只靴子全泡烂了。' } },
+      { label: '帮私枭把一包来路不明的脏货渡过河', riskHint: '快钱，但恶名大幅上涨', ok: { fx: { silver: 3, infamy: 10, sanity: -4 }, text: '包裹渗着不明腥气，你死死忍住没拆。拿回三枚染污银币时，两只靴子全泡烂了。' } },
       { label: '躲在粪堆后偷听暗巷密谈', ok: { fx: { sanity: -2 }, set: ['gossipEdge'], text: '浑身沾满臭气，却听见了一桩够人坐牢的丑事。下回暗中设局胜算大涨。' } },
       { label: '快步离开这是非之地', ok: { fx: { sanity: 4 }, text: '你绕开巷口那具冻僵的乞丐尸体，头也不回走回白鹿。' } }
     ]
@@ -411,8 +411,8 @@ const BASE_NODES: StoryNode[] = [
     text: '庄园总管带着恶仆踹开大门：按领主惯例，佃户死后须缴「死手税」——领主牵走最好牲口，教会拿走次好。你丈夫死于 1361 年那场「儿童瘟疫」，白鹿没有牛羊，总管的脏手直接拍上了酒窖大门。',
     choices: [
       { label: '咬牙折现交出四枚银先令', cost: 4, ok: { text: '总管在羊皮名册上划掉你亡夫的名字。他在人世间最后一点痕迹，被四枚银子买断了。' } },
-      { label: '忍痛交出亡夫生前封存的最好一桶陈酿', ok: { fx: { dignity: 2, sanity: -3 }, set: ['heriotAle'], text: '恶仆笑着把橡木桶滚出门槛，木桶砸在青石板上咚咚作响，像极了下葬时的棺材。' } },
-      { label: '搬出罗兰爵士压阵', check: { npc: 'roland', key: 'aff', dc: 45 }, req: { not: ['rolandEnemy'] },
+      { label: '忍痛交出亡夫生前封存的最好一桶陈酿', riskHint: '后续每季佃租小幅减少', ok: { fx: { dignity: 2, sanity: -3 }, set: ['heriotAle'], text: '恶仆笑着把橡木桶滚出门槛，木桶砸在青石板上咚咚作响，像极了下葬时的棺材。' } },
+      { label: '搬出罗兰爵士压阵', check: { npc: 'roland', key: 'aff', dc: 45, auto: { flags: ['rolandOwes'] } }, riskHint: '失手将被总管强罚六枚先令', req: { not: ['rolandEnemy'] },
         ok: { npc: { roland: { aff: 4 } }, text: '罗兰派亲兵传了一句话，总管立刻陪笑合册滚蛋。你知道这份人情终究要连本带利还给骑士。' },
         fail: { fx: { silver: -6 }, npc: { roland: { sus: 5 } }, text: '罗兰压根没理会。总管冷笑一声，强抢走六枚先令当作「延误罚金」。' } }
     ]
@@ -423,10 +423,10 @@ const BASE_NODES: StoryNode[] = [
     text: '午夜，休伯特带着三个醉醺醺的磨坊恶汉拿铁锤猛砸白鹿大门！「骚寡妇开门！老子来查我哥的酒窖，顺便暖暖被窝！」门闩咯吱欲裂，伊内丝抓着菜刀在楼梯口发抖，楼上客人都躲在房里不敢出声。',
     choices: [
       { label: '从门缝塞出五枚银先令破财消灾', cost: 5, ok: { fx: { pressure: -10 }, text: '外面响起恶汉们分赃的狂笑，骂骂咧咧拎着钱走了。' } },
-      { label: '叫伊内丝翻后墙去庄园搬罗兰救兵', check: { npc: 'roland', key: 'aff', dc: 40 }, req: { not: ['inesGone', 'rolandEnemy'] },
+      { label: '叫伊内丝翻后墙去庄园搬罗兰救兵', check: { npc: 'roland', key: 'aff', dc: 40, auto: { flags: ['rolandOwes'] } }, riskHint: '失手将损理智并加剧压迫', req: { not: ['inesGone', 'rolandEnemy'] },
         ok: { fx: { pressure: -9 }, npc: { roland: { aff: 4 } }, text: '铁蹄声踏碎黑夜，罗兰连马都没下，一马鞭抽烂了休伯特的额角，把几条野狗赶得抱头鼠窜。' },
         fail: { fx: { pressure: 5, sanity: -7 }, text: '伊内丝空手哭着跑回来。铁锤砸裂了门板，直到鸡叫他们才骂着散去。' } },
-      { label: '拎着滚油锅死顶门闩跟他们拼命', ok: { fx: { sanity: -10, dignity: 3 }, text: '你隔着门缝泼出一勺滚烫猪油，烫得一个恶汉杀猪般惨叫。天亮时他们终于撤了，你肩膀青紫一片，全村却传开了「白鹿寡妇不好惹」。' } }
+      { label: '拎着滚油锅死顶门闩跟他们拼命', riskHint: '拼掉大片理智，但能立住硬骨头名声', ok: { fx: { sanity: -10, dignity: 3 }, text: '你隔着门缝泼出一勺滚烫猪油，烫得一个恶汉杀猪般惨叫。天亮时他们终于撤了，你肩膀青紫一片，全村却传开了「白鹿寡妇不好惹」。' } }
     ]
   },
   {
@@ -434,9 +434,9 @@ const BASE_NODES: StoryNode[] = [
     req: { min: { pressure: 75 }, item: 'cellar_key', not: ['hubertBride'] },
     text: '休伯特带着庄园法警举着一纸临时扣押令登门：宣称你「挥霍亡夫产业」，终审前酒窖须交由亲属代管。法警伸出粗糙大手，直指你腰间那把黄铜酒窖钥匙。',
     choices: [
-      { label: '被迫交出酒窖钥匙', ok: { fx: { pressure: -10, sanity: -7 }, lose: ['item:cellar_key'], text: '钥匙被硬生生扯下腰带，休伯特得意地在你面前晃得叮当响。从此每季少一笔安稳进账。' } },
+      { label: '被迫交出酒窖钥匙', riskHint: '每季酒馆被动毛利永久减少', ok: { fx: { pressure: -10, sanity: -7 }, lose: ['item:cellar_key'], text: '钥匙被硬生生扯下腰带，休伯特得意地在你面前晃得叮当响。从此每季少一笔安稳进账。' } },
       { label: '暗中往法警袖子里塞进八枚银先令', cost: 8, ok: { fx: { pressure: -6 }, text: '法警掂了掂分量，板起脸宣布「印章模糊，改日重审」，把气急败坏的休伯特拦在门外。' } },
-      { label: '当众抖出伪造地契的铁证反将一军', req: { proofAny: ['forged_deed', 'clerk_testimony'] },
+      { label: '当众抖出伪造地契的铁证反将一军', req: { proofAny: ['forged_deed', 'clerk_testimony', 'bailiff_bribe'] },
         ok: { fx: { pressure: -22, dignity: 4 }, text: '你冷笑着念出亡夫葬礼日期。法警脸色一变立刻收起扣押令，休伯特像挨了一记闷棍，灰溜溜滚出了街口。' } }
     ]
   },
@@ -446,10 +446,10 @@ const BASE_NODES: StoryNode[] = [
     text: '主教派来的总铎亲临巡视，教会法庭的召唤吏把一纸拉丁传票拍在你脸上：「玛格丽特，流言指你放贷、私通、勾结巫婆。按教会法，你须缴赎罪罚金、请宣誓助讼人洗清罪名，否则穿白衣赤脚游街苦修！」',
     choices: [
       { label: '破财交出十枚银先令「慈善捐款」消灾', cost: 10, ok: { fx: { infamy: -22 }, text: '书记员收钱落笔，把你的罪名划去。教会宽恕一切罪孽，只要银子足数。' } },
-      { label: '请托马斯神父当堂发誓担保你的清白', check: { npc: 'thomas', key: 'aff', dc: 50, auto: { flags: ['thomasOwes'] } }, req: { not: ['thomasFallen'] },
+      { label: '请托马斯神父当堂发誓担保你的清白', check: { npc: 'thomas', key: 'aff', dc: 50, auto: { flags: ['thomasOwes'] } }, riskHint: '失手将遭教会加罪与损体面', req: { not: ['thomasFallen'] },
         ok: { fx: { infamy: -16 }, npc: { thomas: { sus: 10 } }, text: '托马斯按着《圣经》满头大汗地发誓你是贞洁良妇，说完连十字都不敢画圆。' },
         fail: { fx: { infamy: 6, dignity: -6 }, text: '托马斯撇清关系说「不敢妄证」。总铎冷哼一声，在你的案卷上添了重重一笔。' } },
-      { label: '屈辱接受白衣赤脚绕教堂苦修三周', ok: { fx: { infamy: -18, dignity: -12, sanity: -9 }, text: '碎石割破脚掌，冰雨浇透单薄白麻衣。暴民的唾沫与秽语泼满你的脸，三周走完，罪名消了，体面也烂透了。' } }
+      { label: '屈辱接受白衣赤脚绕教堂苦修三周', riskHint: '大幅折损体面与理智以洗去恶名', ok: { fx: { infamy: -18, dignity: -12, sanity: -9 }, text: '碎石割破脚掌，冰雨浇透单薄白麻衣。暴民的唾沫与秽语泼满你的脸，三周走完，罪名消了，体面也烂透了。' } }
     ]
   },
   {
@@ -457,9 +457,9 @@ const BASE_NODES: StoryNode[] = [
     req: { max: { sanity: 25 } },
     text: '深夜，后院枯井底下传来亡夫嘶哑的数钱声：「四十八、四十九……」然后是一声湿漉漉的咳血，再从头数起。你抓着伊内丝的肩膀问她听见没有，她惊恐地盯着你发青的眼圈摇头。',
     choices: [
-      { label: '连夜花三先令找维拉抓一剂猛安神药', cost: 3, req: { not: ['veraGone'] }, ok: { fx: { sanity: 16 }, text: '浓重的罂粟苦汁灌下喉咙，耳边的鬼声终于被死沉的麻木压了下去。' } },
+      { label: '连夜找维拉抓一剂猛安神药', cost: 3, veraPrice: true, req: { not: ['veraGone'] }, ok: { fx: { sanity: 16 }, text: '浓重的罂粟苦汁灌下喉咙，耳边的鬼声终于被死沉的麻木压了下去。' } },
       { label: '跑去教堂在冰冷石板上跪到天明', ok: { fx: { sanity: 8, dignity: 1 }, text: '膝盖冻得失去知觉，祷词全忘了，好歹没再听见那声音。' } },
-      { label: '提着松脂火把亲自下井看个究竟', check: { stat: 'sanity', dc: 30 },
+      { label: '提着松脂火把亲自下井看个究竟', check: { stat: 'sanity', dc: 30 }, riskHint: '高风险：失手理智大跌且遭街坊议论发疯',
         ok: { fx: { silver: 6, sanity: 6 }, text: '潮湿砖缝里竟真塞着一只发霉皮袋——六枚亡夫生前藏的私房先令！你在井底失声狂笑。' },
         fail: { fx: { sanity: -11, dignity: -5 }, text: '清晨邻居发现你浑身烂泥抱在井沿上喃喃自语，整个集市都传「白鹿寡妇撞了鬼快疯了」。' } }
     ]

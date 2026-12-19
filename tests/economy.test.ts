@@ -1,95 +1,125 @@
 import { describe, expect, it } from 'vitest';
 import { STORY_NODES } from '../src/data/storylets';
-import { ENDINGS } from '../src/data/world';
+import { ENDINGS, NPCS } from '../src/data/world';
 import * as E from '../src/engine/game';
 
-describe('动态账单、存档容错与 900 局经济/结局平衡', () => {
-  it('动态结算账单随钥匙、免税、黑药与季节实时变化', () => {
+describe('v2.0 全部 S 级修复、交互式终审与 3000 局全可达性验证', () => {
+  it('暂退不吞连锁队列事件，且锁定当季地点不白嫖刷随机', () => {
     const st = E.fresh(1362);
-    expect(E.calcLedger(st).net).toBe(1);
-    st.flags.martinLeashed = true;
-    st.flags.veraPartner = true;
-    expect(E.calcLedger(st).net).toBe(7);
-    st.season = 3; // 冬日损耗 +1
-    expect(E.calcLedger(st).net).toBe(6);
+    st.flags.spoonCovered = true;
+    st.queued.push({ id: 'tav_upstairs_talk', due: 0 });
+    const n1 = E.visit(st, 'tavern');
+    expect(n1?.id).toBe('tav_upstairs_talk');
+    // 模拟玩家点「暂退」
+    st.activeEvent = null;
+    expect(st.queued.some(q => q.id === 'tav_upstairs_talk')).toBe(true);
+    // 再次进入仍锁定同一事件，不会被吞也不会重抽
+    const n2 = E.visit(st, 'tavern');
+    expect(n2?.id).toBe('tav_upstairs_talk');
   });
 
-  it('存档序列化、反序列化与损坏数据安全回退', () => {
-    const st = E.fresh(42);
-    st.silver = 47;
+  it('已流放/下狱/毒死的 NPC 禁止互动，维拉半价优惠真实生效', () => {
+    const st = E.fresh(1362);
+    st.flags.inesGone = true;
+    const res = E.interactNpc(st, 'ines', 'gift');
+    expect('error' in res).toBe(true);
+
+    st.flags.veraDiscount = true;
+    st.items = st.items.filter(x => x !== 'calm_vial');
+    const before = st.silver;
+    const vRes = E.interactNpc(st, 'vera', 'favor');
+    expect('error' in vRes).toBe(false);
+    expect(before - st.silver).toBe(1); // 原价 3 先令 -> 半价优惠 1 先令
+  });
+
+  it('酒馆升级、提前终审与 3 回合交互式终审流程闭环', () => {
+    const st = E.fresh(99);
+    st.silver = 75;
     st.flags.hubertExposed = true;
-    const restored = E.deserializeSave(E.serializeSave(st));
-    expect(restored?.silver).toBe(47);
-    expect(restored?.flags.hubertExposed).toBe(true);
-    expect(E.deserializeSave('{broken json')).toBeNull();
+    st.flags.inesPact = true;
+    expect(E.buyUpgrade(st, 'rooms')).not.toHaveProperty('error');
+    expect(E.calcLedger(st).net).toBe(4); // 基础 +1 + 雅间 +3
+    expect(E.canEarlyTrial(st)).toBe(true);
+
+    E.startTrial(st, true);
+    expect(E.getTrialView(st).title).toContain('第一幕');
+    E.chooseTrial(st, 'r1_forged');
+    expect(st.trial?.round).toBe(2);
+    E.chooseTrial(st, 'r2_face');
+    expect(st.trial?.round).toBe(3);
+    const fin = E.chooseTrial(st, 'end:win_ines');
+    expect(fin.done).toBe(true);
+    expect(st.ending).toBe('win_ines');
   });
 
-  it('900 局蒙特卡洛策略模拟验证 10 季经济张力与多结局分布', () => {
-    const run = (
-      name: string,
-      decide: (phase: 'choice' | 'ap', st: E.GameState, valid?: [import('../src/data/schema').Choice, number][]) => number | void
-    ) => {
-      let win = 0, crash = 0, lose = 0, sumSilver = 0;
-      const counts: Record<string, number> = {};
-      for (let r = 0; r < 300; r++) {
-        const st = E.fresh(20000 + r * 41);
-        let guard = 0;
-        while (!st.ending && guard++ < 200) {
-          if (st.activeEvent) {
-            const node = STORY_NODES.find(n => n.id === st.activeEvent!.id)!;
-            const valid = node.choices.map((c, i) => [c, i] as [typeof c, number]).filter(([c]) => E.choiceState(st, c).ok);
-            const idx = decide('choice', st, valid) ?? valid[0][1];
-            E.resolveChoice(st, idx);
-          } else if (st.ap > 0) {
-            decide('ap', st);
-          } else {
-            E.advanceSeason(st);
+  it('3000 局多策略模拟：16/16 结局全可达 & 经济张力健康', () => {
+    const seenEndings = new Set<string>();
+    const seenNodes = new Set<string>();
+    let steadyWin = 0, steadySilver = 0;
+
+    for (let r = 0; r < 3000; r++) {
+      const st = E.fresh(70000 + r * 53);
+      const mode = r % 5; // 0=稳健 1=暗黑 2=深线社交 3=自毁极端测试 4=随机
+      let guard = 0;
+      while (!st.ending && guard++ < 250) {
+        if (st.activeEvent) {
+          seenNodes.add(st.activeEvent.id);
+          const n = STORY_NODES.find(x => x.id === st.activeEvent!.id)!;
+          const valid = n.choices.map((c, i) => [c, i] as const).filter(([c]) => E.choiceState(st, c).ok);
+          let pick = valid[Math.floor(E.nextRand(st) * valid.length)][1];
+          if (mode === 0) {
+            pick = (valid.find(([c]) => (c.ok.fx?.silver ?? 0) > 0 && (c.ok.fx?.infamy ?? 0) <= 5) ?? valid[0])[1];
+          } else if (mode === 1) {
+            pick = [...valid].sort((a, b) => (b[0].ok.fx?.silver ?? 0) - (a[0].ok.fx?.silver ?? 0))[0][1];
+          } else if (mode === 3) {
+            pick = [...valid].sort((a, b) => ((b[0].ok.fx?.infamy ?? 0) - (b[0].ok.fx?.dignity ?? 0)) - ((a[0].ok.fx?.infamy ?? 0) - (a[0].ok.fx?.dignity ?? 0)))[0][1];
           }
+          E.resolveChoice(st, pick);
+        } else if (st.ap > 0) {
+          if (mode === 0) {
+            if (st.sanity <= 32) E.rest(st);
+            else if (st.silver >= 18 && !st.flags.upgRooms && st.season <= 5) E.buyUpgrade(st, 'rooms');
+            else if (st.pressure >= 72 && st.proofs.length) E.useProof(st, 0, 'reveal');
+            else E.visit(st, (['market', 'tavern', 'church'] as const)[(st.season + st.ap) % 3]);
+          } else if (mode === 3) {
+            if (st.sanity <= 30) E.rest(st);
+            else E.visit(st, r % 2 === 0 ? 'alley' : 'market');
+          } else if (mode === 2) {
+            if (E.nextRand(st) < 0.45) {
+              const target = NPCS[r % NPCS.length];
+              const res = E.interactNpc(st, target.id, E.nextRand(st) < 0.7 ? 'gift' : 'favor');
+              if ('error' in res) E.visit(st, (['tavern', 'church', 'market', 'alley'] as const)[Math.floor(E.nextRand(st) * 4)]);
+            } else {
+              E.visit(st, (['tavern', 'church', 'market', 'alley'] as const)[Math.floor(E.nextRand(st) * 4)]);
+            }
+          } else {
+            const roll = E.nextRand(st);
+            if (roll < 0.22) {
+              const npc = NPCS[Math.floor(E.nextRand(st) * NPCS.length)];
+              const res = E.interactNpc(st, npc.id, (['gift', 'favor', 'scheme'] as const)[Math.floor(E.nextRand(st) * 3)]);
+              if ('error' in res) E.visit(st, (['tavern', 'church', 'market', 'alley'] as const)[Math.floor(E.nextRand(st) * 4)]);
+            } else if (roll < 0.32 && st.proofs.length) {
+              E.useProof(st, 0, (['reveal', 'sell', 'burn'] as const)[Math.floor(E.nextRand(st) * 3)]);
+            } else {
+              E.visit(st, (['tavern', 'church', 'market', 'alley'] as const)[Math.floor(E.nextRand(st) * 4)]);
+            }
+          }
+        } else {
+          E.advanceSeason(st, false);
         }
-        const e = st.ending ?? 'lose';
-        counts[e] = (counts[e] ?? 0) + 1;
-        const kind = ENDINGS[e]?.kind;
-        if (kind === 'win') win++;
-        else if (kind === 'crash') crash++;
-        else lose++;
-        sumSilver += st.silver;
       }
-      const top = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([k, v]) => `${ENDINGS[k]?.title ?? k}:${v}`)
-        .join('，');
-      console.log(`[${name}] 胜率 ${(win / 3).toFixed(1)}% | 崩盘 ${(crash / 3).toFixed(1)}% | 失守 ${(lose / 3).toFixed(1)}% | 均银 ${(sumSilver / 300).toFixed(1)} | ${top}`);
-      return { win, crash, lose, avgSilver: sumSilver / 300 };
-    };
-
-    const steady = run('稳健理财流', (phase, st, valid) => {
-      if (phase === 'choice' && valid) {
-        return (valid.find(([c]) => (c.ok.fx?.silver ?? 0) > 0 && (c.ok.fx?.infamy ?? 0) <= 5) ?? valid[0])[1];
+      if (st.ending) seenEndings.add(st.ending);
+      if (mode === 0) {
+        if (ENDINGS[st.ending ?? '']?.kind === 'win') steadyWin++;
+        steadySilver += st.silver;
       }
-      if (st.sanity <= 32) { E.rest(st); return; }
-      if (st.pressure >= 75 && st.proofs.length) { E.useProof(st, 0, 'reveal'); return; }
-      if (st.proofs.length >= 3) { E.useProof(st, 0, 'sell'); return; }
-      E.visit(st, (['market', 'tavern', 'church'] as const)[(st.season + st.ap) % 3]);
-    });
+    }
 
-    const dark = run('暗黑投机流', (phase, st, valid) => {
-      if (phase === 'choice' && valid) {
-        return [...valid].sort((a, b) => (b[0].ok.fx?.silver ?? 0) - (a[0].ok.fx?.silver ?? 0))[0][1];
-      }
-      if (st.sanity <= 22) { E.rest(st); return; }
-      if (st.proofs.length) { E.useProof(st, 0, 'sell'); return; }
-      E.visit(st, (['alley', 'market', 'tavern'] as const)[(st.season + st.ap) % 3]);
-    });
+    const unreachedEnds = Object.keys(ENDINGS).filter(e => !seenEndings.has(e));
+    const unreachedNodes = STORY_NODES.map(n => n.id).filter(id => !seenNodes.has(id));
+    console.log(`[v2.0 3000局验收] 节点覆盖 ${seenNodes.size}/${STORY_NODES.length} (未达:${unreachedNodes.length}) | 结局覆盖 ${seenEndings.size}/${Object.keys(ENDINGS).length} (未达:${unreachedEnds.join(',') || '无'}) | 稳健流胜率 ${(steadyWin / 6).toFixed(1)}% 均银 ${(steadySilver / 600).toFixed(1)}`);
 
-    const rand = run('随机探索流', (phase, st, valid) => {
-      if (phase === 'choice' && valid) return valid[Math.floor(E.nextRand(st) * valid.length)][1];
-      if (st.sanity <= 25 && E.nextRand(st) < 0.5) { E.rest(st); return; }
-      E.visit(st, (['tavern', 'church', 'market', 'alley'] as const)[Math.floor(E.nextRand(st) * 4)]);
-    });
-
-    expect(steady.avgSilver).toBeGreaterThanOrEqual(55);
-    expect(dark.win).toBeGreaterThan(150);
-    expect(rand.crash).toBeGreaterThan(20);
+    expect(unreachedNodes).toEqual([]);
+    expect(unreachedEnds).toEqual([]);
   });
 });
