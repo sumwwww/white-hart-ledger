@@ -2,6 +2,7 @@ import type { StoryNode } from './schema';
 import { M1_EXPANSION_NODES } from './storylets_m1';
 import { STORY_NODES_V3 } from './storylets_v3';
 import { STORY_NODES_DESIRE } from './storylets_desire';
+import { STORY_NODES_KNIGHT } from './storylets_knight';
 
 /**
  * 白鹿账簿 v3.0 — 103 个成人向暗黑中世纪 Storylet + 10 场开源 inkjs 多回合深度剧场
@@ -478,4 +479,10 @@ const BASE_NODES: StoryNode[] = [
   }
 ];
 
-export const STORY_NODES: StoryNode[] = [...BASE_NODES, ...M1_EXPANSION_NODES, ...STORY_NODES_V3, ...STORY_NODES_DESIRE];
+export const STORY_NODES: StoryNode[] = [
+  ...BASE_NODES,
+  ...M1_EXPANSION_NODES,
+  ...STORY_NODES_V3,
+  ...STORY_NODES_DESIRE,
+  ...STORY_NODES_KNIGHT
+];

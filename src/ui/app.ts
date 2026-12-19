@@ -19,9 +19,10 @@ import {
   VERSION,
   type VentureDef
 } from '../data/world';
+import { getOriginProfile } from '../data/origins';
 import { STORY_NODES } from '../data/storylets';
 import * as E from '../engine/game';
-import { INK_THEATERS, InkSession } from '../engine/inkRunner';
+import { getOriginTheaters, INK_THEATERS, InkSession } from '../engine/inkRunner';
 import { imgSrc, renderLogo, renderPortrait, renderScene, renderSeal } from '../art/renderers';
 import { sound } from '../audio/sound';
 
@@ -181,6 +182,7 @@ export function mountApp(): void {
   }
 
   function viewHome(): string {
+    const prof = getOriginProfile(st.origin);
     const tgt = E.effectiveTarget(st);
     const rem = E.remSeasons(st);
     const dis = E.getDisaster(st);
@@ -194,6 +196,9 @@ export function mountApp(): void {
       { k: 'infamy', n: '恶名', v: st.infamy, cls: st.infamy >= 70 ? 'bad' : 'crimson' },
       { k: 'sanity', n: '理智', v: st.sanity, cls: st.sanity <= 30 ? 'bad' : '' }
     ];
+    const pressureName = E.getStatMeta(st, 'pressure').name;
+    const poiseName = E.getStatMeta(st, 'poise').name;
+    const poiseTags = prof.poiseTags ?? { low: '沉沦', mid: '动摇', high: '孤高' };
     const heartTag = st.heart <= 25 ? '铁石' : st.heart >= 70 ? '慈悲' : '世故';
     const activeTraits = st.traits.map(t => TRAITS[t]).filter(Boolean);
     const activeBuffs = Object.keys(st.flags).filter(f => st.flags[f] && BUFF_LABELS[f]).map(f => BUFF_LABELS[f]);
@@ -202,12 +207,12 @@ export function mountApp(): void {
     const highLocs: LocKey[] = ['palace', 'manor'];
     const previewArt = isLux ? 'manor' : dis.id === 'second_plague' || dis.id === 'winter_famine' ? 'slum' : 'tavern';
     const previewCap = isLux ? `鎏金上层 · 烛火与丝绒` : `底层泥沼 · ${dis.name}`;
-    const readyTheaters = INK_THEATERS.filter(t => !st.doneTheaters[t.id] && t.canLaunch(st)).length;
+    const readyTheaters = getOriginTheaters(st.origin).filter(t => !st.doneTheaters[t.id] && t.canLaunch(st)).length;
 
     return `<section class="scr scr-home ${isLux ? 'realm-luxury' : ''}">
       <header class="hdr">
         <div>
-          <div class="meta">${st.endless ? 'ENDLESS REIGN · 无尽暗斗' : st.difficulty === 'ironblood' ? 'IRONBLOOD · 铁血账房' : 'THE COUNTING HOUSE · 账房'}</div>
+          <div class="meta">${st.endless ? 'ENDLESS REIGN · 无尽暗斗' : st.difficulty === 'ironblood' ? prof.hudIronTag : prof.hudTag}</div>
           <h2>${E.dateText(st)}</h2>
         </div>
         <div class="hdr-r">
@@ -217,8 +222,8 @@ export function mountApp(): void {
         </div>
       </header>
 
-      <button class="pressure-btn" data-a="rule:pressure" title="点击查看压迫度与目标">
-        <span class="lbl">压迫度 ${st.pressure}%</span>
+      <button class="pressure-btn" data-a="rule:pressure" title="点击查看${esc(pressureName)}与目标">
+        <span class="lbl">${esc(pressureName)} ${st.pressure}%</span>
         <div class="bar"><i style="width:${st.pressure}%"></i></div>
         <span class="lbl gold">${st.endless ? `第 ${st.season + 1} 季` : `剩 ${rem} 季 · 目标 ${tgt}`}</span>
       </button>
@@ -231,7 +236,7 @@ export function mountApp(): void {
 
       <div class="soul-strip">
         <button class="soul-chip ${st.health <= 35 ? 'warn' : ''}" data-a="rule:health">体魄 <b>${st.health}</b></button>
-        <button class="soul-chip ${st.poise <= 30 ? 'warn' : st.poise >= 75 ? 'good' : ''}" data-a="rule:poise">自持 <b>${st.poise}</b>·${st.poise <= 30 ? '沉沦' : st.poise >= 75 ? '孤高' : '动摇'}</button>
+        <button class="soul-chip ${st.poise <= 30 ? 'warn' : st.poise >= 75 ? 'good' : ''}" data-a="rule:poise">${esc(poiseName)} <b>${st.poise}</b>·${st.poise <= 30 ? poiseTags.low : st.poise >= 75 ? poiseTags.high : poiseTags.mid}</button>
         <button class="soul-chip ${st.heart <= 25 ? 'dark' : st.heart >= 70 ? 'good' : ''}" data-a="rule:heart">心肠 <b>${st.heart}</b>·${heartTag}</button>
         <button class="soul-chip ${st.tier >= 2 ? 'gold' : st.tier === 0 ? 'warn' : ''}" data-a="openUpgrades">${esc(tierDef.name)}</button>
         ${st.debt > 0 ? `<button class="soul-chip warn" data-a="openBank">欠债 <b>${st.debt}</b></button>` : ''}
@@ -266,12 +271,12 @@ export function mountApp(): void {
 
       <div class="loc-grid ${isLux ? 'high-grid' : 'low-grid'}">
         ${(isLux ? highLocs : lowLocs).map(k => {
-          const L = LOCS[k];
+          const L = E.getLocMeta(st, k);
           const gate = E.canEnterLoc(st, k);
           const hasQueue = st.queued.some(q => {
             if (q.due > st.season) return false;
             const n = STORY_NODES.find(x => x.id === q.id);
-            return !!n && n.loc === k && !st.done[n.id];
+            return !!n && E.nodeMatchesOrigin(n, st.origin) && n.loc === k && !st.done[n.id];
           });
           const sub = !gate.ok ? gate.reason : gate.needBribe ? `贿赂门卫 ${gate.bribeCost} 银先令可入` : L.hint;
           return `<button class="loc-btn ${k === 'alley' || k === 'slum' ? 'risk' : ''} ${L.realm === 'high' ? 'lux-card' : ''} ${k === 'slum' ? 'span2' : ''}" data-a="visit:${k}" ${(st.ap <= 0 && st.nightAp <= 0) || !gate.ok || st.ending ? 'disabled' : ''}>
@@ -281,7 +286,7 @@ export function mountApp(): void {
         }).join('')}
         ${isLux ? `<button class="loc-btn lux-card theater-cta span2" data-a="openTheaters" ${st.nightAp <= 0 || st.ending ? 'disabled' : ''}>
           ${renderSeal('rose', 28)}
-          <span><b>深夜深度剧场（开源 Ink 多回合深戏）${readyTheaters ? ` <em class="dot">${readyTheaters}</em>` : ''}</b><small>${st.nightAp > 0 ? '耗 1 深夜暗火 · 亲历夜宴、告解、血账与权色交锋' : '本季深夜暗火已尽'}</small></span>
+          <span><b>深夜深度剧场（开源 Ink 多回合深戏）${readyTheaters ? ` <em class="dot">${readyTheaters}</em>` : ''}</b><small>${st.nightAp > 0 ? '耗 1 深夜暗火 · 亲历夜宴、密室、血账与人性交锋' : '本季深夜暗火已尽'}</small></span>
         </button>` : ''}
       </div>
     </section>`;
@@ -294,7 +299,7 @@ export function mountApp(): void {
       screen = 'home';
       return viewHome();
     }
-    const loc = LOCS[node.loc];
+    const loc = E.getLocMeta(st, node.loc);
     const isLux = loc.realm === 'high';
     return `<section class="scr scr-event ${isLux ? 'realm-luxury' : ''}">
       <header class="hdr">
@@ -384,7 +389,7 @@ export function mountApp(): void {
         </div>
         <span class="pill ${st.silver >= tgt ? '' : 'warn'}">${st.silver} / ${tgt} 银先令</span>
       </header>
-      <div class="ev-art"><div class="stamp-box">${renderScene('church', st.season)}</div></div>
+      <div class="ev-art"><div class="stamp-box">${renderScene(st.origin === 'knight' ? 'palace' : 'church', st.season)}</div></div>
       <article class="paper-card ev-body">
         <p>${esc(tv.text)}</p>
         ${st.trial.notes.length ? `<div class="trial-notes">${st.trial.notes.map(n => `<div>• ${esc(n)}</div>`).join('')}</div>` : ''}
@@ -399,7 +404,7 @@ export function mountApp(): void {
   }
 
   function viewParish(): string {
-    const p = NPCS[npcIdx];
+    const p = E.getNpcMeta(st, NPCS[npcIdx].id);
     const ns = st.npc[p.id];
     const stt = E.npcStatus(st, p.id);
     const pf = PROOFS[p.proof];
@@ -648,6 +653,7 @@ export function mountApp(): void {
     }
 
     if (modal === 'upgrades') {
+      const prof = getOriginProfile(st.origin);
       const early = E.canEarlyTrial(st);
       const tgt = E.effectiveTarget(st);
       let body = '';
@@ -663,7 +669,8 @@ export function mountApp(): void {
           </div>`;
         }).join('');
       } else if (upgTab === 1) {
-        body = UPGRADES.map(u => {
+        body = UPGRADES.map(rawU => {
+          const u = E.getUpgradeMeta(st, rawU.id);
           const owned = !!st.flags[u.flag];
           return `<div class="upg-item ${owned ? 'done' : ''}">
             <div class="upg-top"><b>${esc(u.name)}</b><span class="pill">${owned ? '已置办' : `${u.cost} 银先令`}</span></div>
@@ -672,9 +679,9 @@ export function mountApp(): void {
             ${owned ? '' : `<button class="btn-quiet" data-a="buyUpg:${u.id}" ${st.silver < u.cost ? 'disabled' : ''}>投入 ${u.cost} 银先令置办</button>`}
           </div>`;
         }).join('') + `<div class="upg-item">
-          <div class="upg-top"><b>提前发起教区终审</b><span class="pill ${early ? '' : 'warn'}">${early ? '条件已齐' : '未满足'}</span></div>
-          <p>凑齐 ${tgt} 银先令且休伯特伪契败露或倒台时，可直接要求提前开庭终审。</p>
-          <button class="btn-main primary sm" data-a="earlyTrial" ${early ? '' : 'disabled'}>立即赴教堂终审</button>
+          <div class="upg-top"><b>${esc(prof.earlyTrialTitle)}</b><span class="pill ${early ? '' : 'warn'}">${early ? '条件已齐' : '未满足'}</span></div>
+          <p>${esc(prof.earlyTrialDesc)}（当前目标 ${tgt} 银先令）</p>
+          <button class="btn-main primary sm" data-a="earlyTrial" ${early ? '' : 'disabled'}>${esc(prof.earlyTrialBtn)}</button>
         </div>`;
       } else {
         const nextInt = st.debt > 0 ? Math.max(1, Math.ceil(st.debt * CFG.debtInterest)) : 0;
@@ -699,7 +706,7 @@ export function mountApp(): void {
           </div>
           <div class="seg-tabs tri">
             <button class="tab-btn ${upgTab === 0 ? 'on' : ''}" data-a="utab:0">衣冠阶层</button>
-            <button class="tab-btn ${upgTab === 1 ? 'on' : ''}" data-a="utab:1">酒馆经营</button>
+            <button class="tab-btn ${upgTab === 1 ? 'on' : ''}" data-a="utab:1">${esc(prof.upgradeTabLabel)}</button>
             <button class="tab-btn ${upgTab === 2 ? 'on' : ''}" data-a="utab:2">银坊借贷</button>
           </div>
           <div class="codex-scroll">${body}</div>
@@ -708,8 +715,10 @@ export function mountApp(): void {
     }
 
     if (modal === 'ventures') {
+      const originTheaters = getOriginTheaters(st.origin);
       const body = venTab === 0
-        ? VENTURES.map(v => {
+        ? VENTURES.map(rawV => {
+            const v = E.getVentureMeta(st, rawV.id);
             const noAp = (v.apType === 'day' && st.ap <= 0) || (v.apType === 'night' && st.nightAp <= 0);
             const noMoney = v.cost > st.silver;
             const loanLock = v.id === 'usury_lend' && !!st.flags.loanOut;
@@ -720,7 +729,7 @@ export function mountApp(): void {
               <button class="btn-quiet" data-a="venture:${v.id}" ${noAp || noMoney || loanLock || st.ending ? 'disabled' : ''}>${loanLock ? '本季已放出' : noAp ? '对应烛火已尽' : noMoney ? `需 ${v.cost} 银先令` : '立刻执行'}</button>
             </div>`;
           }).join('')
-        : INK_THEATERS.map(t => {
+        : originTheaters.map(t => {
             const done = !!st.doneTheaters[t.id];
             const ok = !done && t.canLaunch(st) && st.nightAp > 0 && !st.ending;
             return `<div class="upg-item ${done ? 'done' : ''}">
@@ -739,7 +748,7 @@ export function mountApp(): void {
           </div>
           <div class="seg-tabs">
             <button class="tab-btn ${venTab === 0 ? 'on' : ''}" data-a="vtab:0">暗黑营生（5）</button>
-            <button class="tab-btn ${venTab === 1 ? 'on' : ''}" data-a="vtab:1">Ink 深度剧场（${INK_THEATERS.length}）</button>
+            <button class="tab-btn ${venTab === 1 ? 'on' : ''}" data-a="vtab:1">Ink 深度剧场（${originTheaters.length}）</button>
           </div>
           <div class="codex-scroll">${body}</div>
         </div>
@@ -762,7 +771,7 @@ export function mountApp(): void {
     }
 
     if (modal === 'statRule') {
-      const info = STATS[statRuleKey] ?? STATS.silver;
+      const info = E.getStatMeta(st, statRuleKey);
       return `<div class="modal-bg" role="dialog" aria-modal="true" aria-label="数值规则">
         <div class="modal-box">
           <div class="modal-hdr">
@@ -953,10 +962,10 @@ export function mountApp(): void {
 
     if (a === 'startOrigin') {
       const o = ORIGINS[originIdx];
-      if (!o || o.locked) { showToast('该身份将在 Wave 3 解锁。'); return; }
-      st = E.fresh(undefined, pickDiff); E.saveGame(st); modal = null; realmTab = 'low'; screen = 'home';
+      if (!o || o.locked) { showToast('该身份将在后续更新解锁。'); return; }
+      st = E.fresh(undefined, pickDiff, o.id); E.saveGame(st); modal = null; realmTab = 'low'; screen = 'home';
       sound.startBgm('dark'); sound.play('open');
-      render(); showToast(`账簿已启封（${DIFFICULTIES[pickDiff].name}）。在泥沼与丝绒间杀出血路。`); return;
+      render(); showToast(`已启封【${o.name}】（${DIFFICULTIES[pickDiff].name}）。在泥沼与丝绒间杀出血路。`); return;
     }
     if (a === 'loadSave') {
       const sv = E.loadGame();

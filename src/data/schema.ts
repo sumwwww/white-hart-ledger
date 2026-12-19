@@ -25,6 +25,7 @@ export const LocKeySchema = v.picklist([
 export const SealKeySchema = v.picklist(['hart', 'rose', 'scales', 'chalice', 'moon', 'prism']);
 export const NpcIdSchema = v.picklist(['hubert', 'martin', 'ines', 'thomas', 'roland', 'vera']);
 export const DifficultySchema = v.picklist(['chronicle', 'ironblood']);
+export const OriginIdSchema = v.picklist(['widow', 'knight', 'monk', 'merchant']);
 
 export const FxSchema = v.partial(
   v.object({
@@ -110,6 +111,7 @@ export const StoryNodeSchema = v.object({
   id: v.pipe(v.string(), v.minLength(2)),
   title: v.pipe(v.string(), v.minLength(1)),
   loc: LocKeySchema,
+  origin: v.optional(v.array(OriginIdSchema)),
   seal: v.optional(SealKeySchema),
   weight: v.optional(v.number()),
   priority: v.optional(v.number()),
@@ -131,6 +133,7 @@ export type LocKey = v.InferOutput<typeof LocKeySchema>;
 export type SealKey = v.InferOutput<typeof SealKeySchema>;
 export type NpcId = v.InferOutput<typeof NpcIdSchema>;
 export type Difficulty = v.InferOutput<typeof DifficultySchema>;
+export type OriginId = v.InferOutput<typeof OriginIdSchema>;
 export type Fx = v.InferOutput<typeof FxSchema>;
 export type NpcDelta = v.InferOutput<typeof NpcDeltaSchema>;
 export type Cond = v.InferOutput<typeof CondSchema>;

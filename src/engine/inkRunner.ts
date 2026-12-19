@@ -1,10 +1,11 @@
 import { Story } from 'inkjs';
 import inkCompiled from '../data/inkCompiled.json';
-import type { Fx, NpcDelta, NpcId, SealKey } from '../data/schema';
+import type { Fx, NpcDelta, NpcId, OriginId, SealKey } from '../data/schema';
 import type { GameState } from './game';
 
 export interface InkTheaterMeta {
   id: string;
+  origin: OriginId;
   title: string;
   sub: string;
   scene: string;
@@ -17,6 +18,7 @@ export interface InkTheaterMeta {
 export const INK_THEATERS: InkTheaterMeta[] = [
   {
     id: 'ink_manor_feast',
+    origin: 'widow',
     title: '黑崖庄园 · 丝绒与骨髓夜宴',
     sub: '烤孔雀、红丝绒与被押上骨骰盘的农奴少女',
     scene: 'manor', seal: 'hart', mood: 'luxury',
@@ -25,6 +27,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_hubert_midnight',
+    origin: 'widow',
     title: '雨夜账房 · 门闩后的血账',
     sub: '子夜休伯特撬门行凶，短刀、毒酒与反杀抉择',
     scene: 'tavern', seal: 'scales', mood: 'dark',
@@ -33,6 +36,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_thomas_confession',
+    origin: 'widow',
     title: '告解室 · 隔栅后的失控',
     sub: '暴雨教堂与黑袍下失控的喘息，红蜡印的代价',
     scene: 'church', seal: 'chalice', mood: 'dark',
@@ -41,6 +45,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_roland_hearth',
+    origin: 'widow',
     title: '壁炉与铁手套 · 猎手还是猎物',
     sub: '加斯科涅烈酒、十五枚足银与反客为主的权力博弈',
     scene: 'tavern', seal: 'hart', mood: 'luxury',
@@ -49,6 +54,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_slum_mercy',
+    origin: 'widow',
     title: '城外疫坑 · 寒夜冻尸与活人价码',
     sub: '濒死母子、九枚银币的逃奴悬赏与人性底线拷问',
     scene: 'slum', seal: 'prism', mood: 'dark',
@@ -57,6 +63,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_palace_auction',
+    origin: 'widow',
     title: '主教行宫 · 赎罪券与银秤',
     sub: '金圣骨匣、饥荒囤粮入股与大主教隐秘情妇录',
     scene: 'palace', seal: 'chalice', mood: 'luxury',
@@ -65,6 +72,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_ines_reckoning',
+    origin: 'widow',
     title: '楼上烛影 · 镜中的休伯特',
     sub: '伊内丝端来铜镜，直问你是否已活成自己最恨的怪物',
     scene: 'tavern', seal: 'moon', mood: 'dark',
@@ -73,6 +81,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_usury_cage',
+    origin: 'widow',
     title: '银坊铁笼 · 复利绞索',
     sub: '伦巴第铁笼与马丁的油笑：借血债、卖邻契或屈辱抵息',
     scene: 'palace', seal: 'scales', mood: 'dark',
@@ -81,6 +90,7 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_velvet_price',
+    origin: 'widow',
     title: '丝绒与喘息的价码',
     sub: '黑崖暖阁三方权贵竞价：放纵吞金还是砸杯逃入寒夜',
     scene: 'manor', seal: 'rose', mood: 'luxury',
@@ -89,13 +99,56 @@ export const INK_THEATERS: InkTheaterMeta[] = [
   },
   {
     id: 'ink_lonely_price',
+    origin: 'widow',
     title: '寒夜孤灯 · 坚守到底值不值得？',
     sub: '断柴、孤立与伊内丝的泪：守身自由的终极灵魂拷问',
     scene: 'tavern', seal: 'moon', mood: 'dark',
     reqHint: '伊内丝仍在酒馆、第 2 季后，自持 ≥ 68 或承受孤寒重压',
     canLaunch: st => !st.flags.inesGone && st.season >= 2 && (st.poise >= 68 || st.traits.includes('unbroken_will') || st.traits.includes('scorned_prey'))
+  },
+
+  /* ---------- 私生佣兵 · 加文专属 Ink 深度剧场（Wave 3） ---------- */
+  {
+    id: 'ink_k_tourney',
+    origin: 'knight',
+    title: '黑崖比武场 · 泥血与绸带',
+    sub: '无甲死斗、看台贵族的赌金与旧友断裂的膝骨',
+    scene: 'manor', seal: 'scales', mood: 'luxury',
+    reqHint: '第 1 季后随时可赴黑崖外围比武场触发',
+    canLaunch: st => st.season >= 1
+  },
+  {
+    id: 'ink_k_lady_chamber',
+    origin: 'knight',
+    title: '黑崖暖阁 · 丝绒下的项圈',
+    sub: '男爵夫人深夜暗召：锦缎浴桶、烈酒与肉体换敕令的赤裸交易',
+    scene: 'manor', seal: 'rose', mood: 'luxury',
+    reqHint: '衣冠 ≥ 呢绒体面、或持庄园请柬 / 守则 ≤ 58',
+    canLaunch: st => st.tier >= 2 || !!st.flags.manorPass || st.poise <= 58
+  },
+  {
+    id: 'ink_k_deserter_camp',
+    origin: 'knight',
+    title: '疫坑废墟 · 自由连队的血债',
+    sub: '法兰西旧部围住你：带头洗劫粮仓分赃，还是提他们的人头领赏',
+    scene: 'slum', seal: 'prism', mood: 'dark',
+    reqHint: '随时可赴城外疫坑深夜触发',
+    canLaunch: () => true
+  },
+  {
+    id: 'ink_k_ines_loft',
+    origin: 'knight',
+    title: '马厩阁楼 · 寒夜草堆与铁誓',
+    sub: '伊内丝替你敷箭伤，底层最真实的体温与虚无姓氏的拉扯',
+    scene: 'tavern', seal: 'moon', mood: 'dark',
+    reqHint: '伊内丝仍在酒馆，且情谊 ≥ 48 或第 2 季后',
+    canLaunch: st => !st.flags.inesGone && (st.npc.ines.aff >= 48 || st.season >= 2)
   }
 ];
+
+export function getOriginTheaters(origin: OriginId): InkTheaterMeta[] {
+  return INK_THEATERS.filter(t => t.origin === origin);
+}
 
 export interface InkParsedEffects {
   title?: string;
@@ -215,6 +268,8 @@ export class InkSession {
       had_intimacy: st.flags.hadIntimacy ? 1 : 0,
       has_manor: st.flags.manorPass ? 1 : 0,
       has_poison: st.items.includes('bitter_draught') ? 1 : 0,
+      has_venom: st.items.includes('blade_venom') ? 1 : 0,
+      has_spur: st.items.includes('father_spur') ? 1 : 0,
       has_deed: st.proofs.includes('forged_deed') || st.proofs.includes('clerk_testimony') ? 1 : 0,
       is_ruthless: st.heart <= 30 || st.traits.includes('cold_heart') ? 1 : 0,
       aff_hubert: st.npc.hubert.aff,

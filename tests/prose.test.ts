@@ -18,6 +18,7 @@ import {
   UPGRADES,
   VENTURES
 } from '../src/data/world';
+import { ORIGIN_PROFILES } from '../src/data/origins';
 import { INK_THEATERS } from '../src/engine/inkRunner';
 
 const ANACHRONISM_RE =
@@ -69,6 +70,7 @@ function collectAllText(): TextEntry[] {
   walkStrings(ORIGINS, 'ORIGINS', entries);
   walkStrings(DIFFICULTIES, 'DIFFICULTIES', entries);
   walkStrings(STATS, 'STATS', entries);
+  walkStrings(ORIGIN_PROFILES, 'ORIGIN_PROFILES', entries);
   walkStrings(INK_THEATERS, 'INK_THEATERS', entries);
 
   const inkRaw = fs
@@ -81,7 +83,7 @@ function collectAllText(): TextEntry[] {
   return entries;
 }
 
-describe('v3.1 全文本清洗、时代考据与逻辑因果铁律校验', () => {
+describe('v3.2 全文本清洗、时代考据与多身份逻辑因果铁律校验', () => {
   const allTexts = collectAllText();
 
   it('全游戏叙事文本零时代错乱词与现代网文词（含禁用游戏内"中世纪"跳戏词）', () => {
@@ -140,7 +142,9 @@ describe('v3.1 全文本清洗、时代考据与逻辑因果铁律校验', () =>
       'slum_frozen_bard',
       'slum_night_theater',
       'palace_wine_cellar',
-      'chu_grave_cross'
+      'chu_grave_cross',
+      'k_chu_grave_mother',
+      'k_slum_frozen_serf'
     ]) {
       const mods = byId.get(winterId)?.req?.seasonMod;
       expect(mods, `${winterId} 缺少 seasonMod 季节门禁`).toBeDefined();
@@ -156,5 +160,9 @@ describe('v3.1 全文本清洗、时代考据与逻辑因果铁律校验', () =>
     expect(byId.get('des_bailiff_bed')?.req?.not).toContain('hubertPoisoned');
     expect(byId.get('des_drunk_mercenary')?.req?.not).toContain('inesGone');
     expect(byId.get('cri_jealous_clash')?.req?.not).toContain('rolandEnemy');
+    expect(byId.get('k_aly_roland_ambush')?.req?.not).toContain('kRolandDead');
+    expect(byId.get('k_tav_ines_poultice')?.req?.not).toContain('inesGone');
+    expect(byId.get('k_chu_baptism_roll')?.req?.not).toContain('thomasFallen');
+    expect(byId.get('k_aly_vera_mother')?.req?.not).toContain('veraGone');
   });
 });

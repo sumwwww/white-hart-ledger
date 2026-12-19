@@ -82,18 +82,23 @@ describe('v3.0 全量 Storylet Schema、Ink 深度剧场与零死 Flag 校验', 
     const deadFlags = [...producedFlags].filter(f => !consumedFlags.has(f));
     expect(deadFlags, `存在未兑现的死 Flag: ${deadFlags.join(', ')}`).toEqual([]);
 
-    for (const loc of ['tavern', 'church', 'market', 'alley', 'slum', 'manor', 'palace'] as const) {
-      expect(STORY_NODES.some(n => n.loc === loc && n.fallback), `${loc} 缺少兜底节点`).toBe(true);
+    for (const orig of ['widow', 'knight'] as const) {
+      for (const loc of ['tavern', 'church', 'market', 'alley', 'slum', 'manor', 'palace'] as const) {
+        expect(
+          STORY_NODES.some(n => E.nodeMatchesOrigin(n, orig) && n.loc === loc && n.fallback),
+          `${orig}:${loc} 缺少兜底节点`
+        ).toBe(true);
+      }
     }
     expect(Object.keys(PROOFS).length).toBeGreaterThanOrEqual(16);
-    expect(Object.keys(ENDINGS).length).toBeGreaterThanOrEqual(24);
+    expect(Object.keys(ENDINGS).length).toBeGreaterThanOrEqual(34);
   });
 
-  it('全部 10 场开源 inkjs 多回合剧场均可正常启动、选择并落幕', () => {
-    expect(INK_THEATERS.length).toBe(10);
+  it('全部 14 场开源 inkjs 多回合剧场（寡妇 10 + 私生佣兵 4）均可正常启动、选择并落幕', () => {
+    expect(INK_THEATERS.length).toBe(14);
     for (const t of INK_THEATERS) {
-      const st = E.fresh(1362);
-      st.items.push('bitter_draught');
+      const st = E.fresh(1362, 'chronicle', t.origin);
+      st.items.push('bitter_draught', 'blade_venom');
       st.proofs.push('forged_deed');
       const sess = new InkSession(t.id, st);
       let eff = sess.step();

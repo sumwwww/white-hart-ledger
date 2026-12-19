@@ -1,6 +1,6 @@
-import type { Difficulty, Fx, LocKey, NpcDelta, NpcId, SealKey } from './schema';
+import type { Difficulty, Fx, LocKey, NpcDelta, NpcId, OriginId, SealKey } from './schema';
 
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
 
 export const CFG = {
   target: 60,
@@ -199,6 +199,21 @@ export const TRAITS: Record<string, TraitDef> = {
     id: 'scorned_prey', name: '众矢之的', tone: 'scar',
     desc: '接连拂了老爷、税吏与富商的兴致后，河谷男人们正默契地联手断你活路。',
     effectText: '酒馆每季毛利 −1 · 压迫度增速 +2%（不肯屈服的现实报复）'
+  },
+  oath_keeper: {
+    id: 'oath_keeper', name: '铁誓野种', tone: 'mercy',
+    desc: '你一个洗衣妇生出的私生子，偏偏死守着连真骑士都拿来擦靴的戒律。贵族视你为蠢驴，却又隐隐畏惧你绝不低头的眼神。',
+    effectText: '每季体面 +3 · 但追杀增速 +2%、理智额外 −2（坚守骑士守则的孤寒代价）'
+  },
+  blood_hound: {
+    id: 'blood_hound', name: '黑崖疯犬', tone: 'dark',
+    desc: '你脱掉了那层虚伪的骑士皮，重新变回法兰西战壕里见血封喉的恶狼。恶徒怕你，仇家也在暗处磨刀。',
+    effectText: '恶名/武力检定 +15% · 每季恶名 +2 · 随时引爆血仇反噬'
+  },
+  gilded_stallion: {
+    id: 'gilded_stallion', name: '丝绒面首', tone: 'gilded',
+    desc: '你在黑崖暖阁的红烛与香膏里学会了拿年轻躯体换取金币与门路。贵妇们爱你的伤疤，老爷们恨不得阉了你。',
+    effectText: '上层庄园/贵族检定 +15% · 每季恶名 +2'
   }
 };
 
@@ -364,7 +379,14 @@ export const BUFF_LABELS: Record<string, { label: string; tone: 'good' | 'dark' 
   notaryDead: { label: '河底浮尸愧疚', tone: 'warn' },
   gossipEdge: { label: '设局胜算 +15%', tone: 'good' },
   manorPass: { label: '庄园请柬', tone: 'dark' },
-  palacePass: { label: '银坊荐信', tone: 'good' }
+  palacePass: { label: '银坊荐信', tone: 'good' },
+  kShieldBack: { label: '父盾归位 +1', tone: 'good' },
+  kBaptismProof: { label: '洗礼副册在手', tone: 'good' },
+  kLadyPatron: { label: '男爵夫人暗庇', tone: 'dark' },
+  kRolandDead: { label: '手刃罗兰', tone: 'dark' },
+  kInesOath: { label: '阁楼之约', tone: 'good' },
+  kBrotherhood: { label: '退伍同袍照应', tone: 'good' },
+  kBaronFeared: { label: '震慑黑崖', tone: 'good' }
 };
 
 export interface LocDef {
@@ -399,7 +421,7 @@ export const SEALS: Record<SealKey, { name: string; use: string; symbol: string 
 };
 
 export interface OriginDef {
-  id: string;
+  id: OriginId;
   name: string;
   who: string;
   img: string;
@@ -408,8 +430,8 @@ export interface OriginDef {
 }
 
 export const ORIGINS: OriginDef[] = [
-  { id: 'knight', name: '私生佣兵', who: '失地骑士的私生子 · 加文', img: 'id_knight', locked: true, pitch: '【Wave 3 即将解锁】生锈锁甲与染血军饷，在战壕死人堆与比武场奢靡看台之间用血肉换封地。' },
-  { id: 'widow', name: '年轻寡妇', who: '玛格丽特（v3.0 旗舰完全体）', img: 'id_widow', locked: false, pitch: '瘟疫带走丈夫，小叔子带着伪契登门。在泥沼疫坑与黑崖庄园的撕裂深渊中，十季凑齐目标银先令——或者把良知典当殆尽，成为更狠的猎手。' },
+  { id: 'knight', name: '私生佣兵', who: '加文（Wave 3 · 血脉与铁誓篇）', img: 'id_knight', locked: false, pitch: '生锈锁甲与被吞没的法兰西血饷。在马厩泥泞、黑拳赌斗与黑崖夫人锦缎暖阁之间，十季凑齐目标银先令买下合法身份敕令——守住无人承认的骑士铁誓，或化身撕碎一切的疯犬。' },
+  { id: 'widow', name: '年轻寡妇', who: '玛格丽特（旗舰完全体）', img: 'id_widow', locked: false, pitch: '瘟疫带走丈夫，小叔子带着伪契登门。在泥沼疫坑与黑崖庄园的撕裂深渊中，十季凑齐目标银先令——或者把良知典当殆尽，成为更狠的猎手。' },
   { id: 'monk', name: '抄写修士', who: '修道院抄书人 · 安塞尔姆', img: 'id_monk', locked: true, pitch: '【Wave 3 即将解锁】寒窗刮改羊皮纸遗嘱，在禁书、异端审讯与主教行宫酒肉间窃权脱籍。' },
   { id: 'merchant', name: '行脚黑商', who: '瘟疫封城间的走私客 · 巴托洛缪', img: 'id_merchant', locked: true, pitch: '【Wave 3 即将解锁】穿梭饥荒封城与郡城豪宅，倒卖假圣骸、走私丝绸与死人横财。' }
 ];
@@ -785,13 +807,17 @@ export const ITEMS: Record<string, ItemDef> = {
   relic_bone: { name: '假圣徒指骨', desc: '从流浪骗子手里扣下的镀银猪趾骨，塞进锦盒里连乡下农妇都分辨不出。可卖给狂热信徒换钱。', use: { label: '暗中脱手', fx: { silver: 7, infamy: 5, dignity: -3, heart: -6 }, consume: true, text: '一个患了疥疮的磨坊妇人倾家荡产买下了它，跪在地上亲吻猪骨。你数着七枚温热的先令，没敢抬头看十字架。' } },
   ergot_tincture: { name: '黑麦角致幻酊', desc: '维拉用受潮发黑的麦角提炼的剧烈酊剂。卖给追求疯癫迷幻的城里老爷，能换一笔暴利。', use: { label: '黑市脱手', fx: { silver: 9, infamy: 6, sanity: -3, heart: -5 }, consume: true, text: '城里来的花花公子一口气买走整瓶，当夜在旅店裸奔高喊见到了圣母。你掂着九枚银先令，关紧了百叶窗。' } },
   theriac_balm: { name: '威尼斯解毒香膏', desc: '主教行宫药师才用得起的昂贵香料秘膏，可根除「冬疫伤肺」并大补体魄。', use: { label: '敷服根治', fx: { health: 32, sanity: 8 }, loseTrait: ['plague_scar'], consume: true, text: '辛辣暖香顺着喉管化开，纠缠整冬的肺腑寒毒终于散去。穷人拿命硬扛的病，贵人一盒香膏便能买命。' } },
-  pearl_brooch: { name: '庄园珍珠胸针', desc: '从黑崖庄园奢靡夜宴赢来或顺走的南海珍珠胸针。留着撑场面，或变现 11 银先令。', use: { label: '暗中变现', fx: { silver: 11, dignity: -2 }, consume: true, text: '银坊掌柜对着烛火验过珠光，爽快数出十一枚银先令——这颗珠子抵得上城外十户流民一整年的口粮。' } }
+  pearl_brooch: { name: '庄园珍珠胸针', desc: '从黑崖庄园奢靡夜宴赢来或顺走的南海珍珠胸针。留着撑场面，或变现 11 银先令。', use: { label: '暗中变现', fx: { silver: 11, dignity: -2 }, consume: true, text: '银坊掌柜对着烛火验过珠光，爽快数出十一枚银先令——这颗珠子抵得上城外十户流民一整年的口粮。' } },
+  rusty_mail: { name: '生锈锁甲', desc: '从普瓦捷泥坑穿回来的旧锁子甲，肩头还留着箭镞崩裂的缺口。只要穿在身上，每季护卫散活多赚 1 银先令。', use: null },
+  father_spur: { name: '断银马刺', desc: '老黑崖骑士偷偷塞给洗衣妇的半只银马刺。当铺愿出 6 银先令，但卖掉它等于亲手卖掉血脉凭证。', use: { label: '送去典当', fx: { silver: 6, dignity: -5 }, consume: true, text: '当铺老板拿牙咬过银刺成色，随手扔进杂铁盒。河谷酒客很快传开：「那个野种穷得连亲爹的马刺都卖了。」' } },
+  blade_venom: { name: '乌头涂刃油', desc: '维拉用乌头根与腐蛇胆熬成的浓黑毒膏。抹在短剑刃口见血封喉，也可高价转卖给暗巷刺客。', use: { label: '黑市脱手', fx: { silver: 8, infamy: 5, heart: -6 }, consume: true, text: '暗巷里一个缺耳杀手数出八枚银先令，拿鹿皮包好黑陶罐迅速隐进浓雾。' } }
 };
 
 export interface EndingDef {
   title: string;
   kind: 'win' | 'bitter' | 'crash' | 'lose';
   seal: SealKey;
+  origin?: OriginId;
   text: string;
 }
 
@@ -819,5 +845,17 @@ export const ENDINGS: Record<string, EndingDef> = {
   narrow_legal: { title: '伪契破局', kind: 'win', seal: 'scales', text: '现银差了几枚，但伪契与证词足以把休伯特钉死在耻辱柱上。庄园法庭裁定旧契作废，余债分五年缓缴。你保住了白鹿，也学会了在这吃人的世道里，律法从来只向手里攥着刀子的人低头。' },
   lose_roland: { title: '聘礼与锁链', kind: 'bitter', seal: 'hart', text: '银款差了一截。罗兰当众把沉甸甸的钱袋砸上秤盘——那不是借款，是买断你的聘礼。白鹿没落进休伯特手里，却挂上了骑士的旗号；你仍住在楼上，只是门闩的钥匙从此挂在了他的剑带上。' },
   frozen_martyr: { title: '孤寒殉道者', kind: 'lose', seal: 'prism', text: '你至死没让一个男人碰过你的衣襟，没签过一张屈辱的暗契。可代价是白鹿被查封、柴火烧尽、昔日熟人怕受牵连纷纷闭门。风雪夜里你抱着空包袱站在河桥上，听着身后酒馆换了新主人的哄笑，喉咙里涌上一股腥甜——这具干净得像雪一样的自由身，到底值不值得？' },
-  lose: { title: '交出白鹿的钥匙', kind: 'lose', seal: 'scales', text: '书记员冷着脸把不足数的秤盘推回来。休伯特得意地一把扯下你腰间的酒窖钥匙，连你的旧账簿一起搂进怀里。暮色降临，你提着一只破包袱站在雨里，听见白鹿里传来新主人的划拳与狂笑。' }
+  lose: { title: '交出白鹿的钥匙', kind: 'lose', seal: 'scales', text: '书记员冷着脸把不足数的秤盘推回来。休伯特得意地一把扯下你腰间的酒窖钥匙，连你的旧账簿一起搂进怀里。暮色降临，你提着一只破包袱站在雨里，听见白鹿里传来新主人的划拳与狂笑。' },
+
+  /* ---------- 私生佣兵 · 加文专属结局（Wave 3） ---------- */
+  k_mad_dog: { title: '疯犬绞架', kind: 'crash', seal: 'scales', origin: 'knight', text: '你丢掉了最后一点骑士戒律，像条嗜血的野犬咬断了沿途每一个债主、战友和佃农的喉咙。直到那个阴冷的黎明，罗兰的骑兵、马丁的法警和被你毁掉家业的村妇一起围住了马厩。他们没给你拔剑的机会，直接把你光着身子吊上集市橡树——临断气前，你听见人群欢呼着庆祝河谷终于宰了这条疯狗。' },
+  k_branded_vagrant: { title: '铁印贱奴', kind: 'crash', seal: 'prism', origin: 'knight', text: '黑崖的搜捕网终于收紧。天没亮，罗兰的私兵踹碎马厩木门，按《劳工法令》把你定为逃兵与无主流浪汉。烧红的铁印「V」字按在你额骨上冒出焦烟，你被套上铁脚镣押去领主采石场服苦役。父亲的纹章盾被休伯特劈成柴火，烧得连灰都不剩。' },
+  k_collar_hound: { title: '锦缎猎犬', kind: 'bitter', seal: 'rose', origin: 'knight', text: '敕令银款终究差了一截。黑崖男爵夫人隔着丝绒帷幔轻笑一声，替你补齐了缺口——代价是你交出断剑与姓氏，彻底住进庄园暖阁的暗间。你穿上最软的丝绸，喝着加斯科涅红酒，脖颈上却套着看不见的银链：每当老男爵外出打猎，你就是她床榻上随叫随到的年轻猎犬。' },
+  k_oath_corpse: { title: '无名冻骨', kind: 'lose', seal: 'prism', origin: 'knight', text: '十季里你没杀一个无辜者，没向贵妇折腰，没拿过一枚带血的脏银。终审秤盘前，你差着那几枚冰冷的银先令被书吏轰下石阶。风雪灌进生锈的锁甲，你抱着断银马刺倒在城外泥沟里，临死前都在想：洗衣妇的儿子死守着连真骑士都不屑一顾的铁誓，究竟图什么？' },
+  k_win_oath: { title: '铁誓真骑士', kind: 'win', seal: 'hart', origin: 'knight', text: '足额银先令压沉铜秤，主教行宫的红蜡合法敕令在教堂钟声里展开。你没有出卖袍泽，没有沦为贵妇禁脔，硬生生用伤痕和铁誓挣回了父亲的姓氏与纹章盾。当你单膝跪在石阶上扣好银马刺，曾经唾骂你「野种」的庄园骑士们纷纷垂下视线——整个圣裘德河谷终于知道，谁才配叫骑士。' },
+  k_win_warlord: { title: '黑崖新狼主', kind: 'win', seal: 'scales', origin: 'knight', text: '敕令到手那天，你脚下的皮靴还沾着逃兵与债户的血。你用黑拳、放贷和法兰西学来的残酷手段买下了合法姓氏，随即带着退伍弩手接管了半片河谷的税卡与渡口。贵族畏惧你的狠毒，穷人听到你的马蹄声便紧闭门窗——你打倒了罗兰，然后成了圣裘德河谷最凶暴的新狼主。' },
+  k_win_sire: { title: '丝绒面首 · 权榻上位', kind: 'win', seal: 'rose', origin: 'knight', text: '什么血脉与铁誓，不过是老男爵骗穷小子卖命的废话。你凭着黑崖暖阁里的红烛、香膏与赤裸交易换来敕令足银与庄园密账，终审那天男爵夫人亲自在看台为你掷下绯红丝帕。你戴上崭新的银马刺踏入宴厅，全河谷都在背后嚼舌根，却再没人敢当面少喊你一声「爵士」。' },
+  k_win_ines: { title: '解甲归尘', kind: 'win', seal: 'moon', origin: 'knight', text: '足银明明已经凑齐，主教府的合法敕令就摆在铜秤边。你却看着廊下冻红双手的伊内丝，突然大笑一声把断银马刺扔回秤盘，转身扯下生锈锁甲丢进泥里。当夜你们牵着一匹挽马、揣着沉甸甸的银袋离开圣裘德河谷——去他娘的贵族姓氏与血债，今夜马车里只有热麦酒和她的体温。' },
+  k_win_blood: { title: '血债血偿 · 染红的马刺', kind: 'win', seal: 'hart', origin: 'knight', text: '罗兰的尸体早已凉透在黑崖泥地里，普瓦捷那笔被贪墨的遣散血饷终于连本带利讨了回来。终审庭上没人敢直视你腰间那柄重新磨亮的宽剑，主教书吏颤抖着盖下红蜡大印。你拿回了父亲的纹章盾，也把法兰西战场的亡魂一并安葬进了圣裘德的冻土。' },
+  k_win_plain: { title: '带锈的银马刺', kind: 'win', seal: 'prism', origin: 'knight', text: '银币刚好压过红线。主教书吏冷淡地将合法敕令递到你满是茧子的掌心，仿佛只是卖出一头老牛。你把断银马刺重新系上靴跟，走出教堂时冷雨正密。封地瘦瘠、仇家仍在暗处，但至少从今天起，洗衣妇的儿子不必再低头看任何人的靴尖。' }
 };
